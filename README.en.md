@@ -6,19 +6,17 @@
 
 FullArcCAD adds a Fusion 360–style ribbon workspace to FreeCAD. Sketch a profile, extrude a part, link dimensions with expressions and save the model as a standard FCStd document.
 
-[Download source ZIP](https://github.com/unonaft83/fullarccad/archive/refs/heads/main.zip) · [Browse example models](source-runtime/examples) · [Watch the introduction](https://youtu.be/rxC4_jMuJPE)
+[![Download release](https://img.shields.io/github/v/release/unonaft83/fullarccad?label=FullArcCAD&color=007cba)](https://github.com/unonaft83/fullarccad/releases/latest) **[Download for Windows, macOS and Linux](https://github.com/unonaft83/fullarccad/releases/latest)** · [Changelog](CHANGELOG.md)
+
+[Browse example models](source-runtime/examples) · [Watch the introduction](https://youtu.be/rxC4_jMuJPE)
 
 ## Open from FreeCAD
 
+Extract the entire ZIP from Releases. In FreeCAD 26.3, open **Install-FullArcCAD.FCMacro** via **File → Open**, confirm the destination and restart FreeCAD. All three platforms use the same package, including the example models.
+
 Once installed, choose **FullArcCAD** in FreeCAD’s workbench selector. Your current document stays open. Choose **Back to FreeCAD** to return to your previous workbench.
 
-**Install on Windows with FreeCAD 26.3.** If you have Git, run this command once in PowerShell and restart FreeCAD.
-
-```powershell
-git clone https://github.com/unonaft83/fullarccad.git "$env:APPDATA\FreeCAD\v26-3\Mod\FullArcCAD"
-```
-
-**Install from a ZIP on any platform.** In **View → Panels → Python console**, run `App.getUserAppDataDir()` to find FreeCAD’s user data folder. Extract the source files into its `Mod/FullArcCAD` subfolder, with `InitGui.py` directly inside. Restart FreeCAD and select the workbench. [Download ZIP](https://github.com/unonaft83/fullarccad/archive/refs/heads/main.zip) · [Get FreeCAD 26.3](https://github.com/FreeCAD/FreeCAD/releases/tag/26.3)
+[Installation guide](packaging/INSTALL.md) · [FreeCAD 26.3](https://github.com/FreeCAD/FreeCAD/releases/tag/26.3)
 
 ![FullArcCAD ribbon with a menu below each group of command icons](docs/images/ribbon.png)
 

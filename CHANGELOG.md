@@ -1,0 +1,27 @@
+# История выпусков · Changelog
+
+## 0.2.309 · 2026-12-06
+
+### Установка
+
+[Скачать FullArcCAD для Windows, macOS и Linux](https://github.com/unonaft83/fullarccad/releases/download/v0.2.309/FullArcCAD-0.2.309-FreeCAD-workbench.zip) · [SHA-256](https://github.com/unonaft83/fullarccad/releases/download/v0.2.309/SHA256SUMS.txt)
+
+Нужен установленный FreeCAD 26.3. Распакуйте весь ZIP, откройте в FreeCAD файл **Install-FullArcCAD.FCMacro** и подтвердите путь. Перезапустите FreeCAD и выберите **FullArcCAD**. Если у вас уже есть этот верстак, сначала закройте FreeCAD и переместите старую папку за пределы `Mod`. [Установка, обновление и откат](https://github.com/unonaft83/fullarccad/blob/v0.2.309/packaging/INSTALL.md)
+
+### Что изменилось
+
+- Первый установочный выпуск форка. Один автономный пакет для трёх платформ содержит верстак, иконки и примеры моделей. Макрос определяет папку текущего профиля и сохраняет существующие установки.
+- Верстак запускается из переключателя FreeCAD. В ленте в стиле Fusion меню **Modify** показывает названия команд и сочетания клавиш. Поиск открывается клавишей **S**, а в узком окне группы доступны через **More**.
+- На Windows x64 проверены запуск в FreeCAD 26.3, выдавливание эскиза, обмен STEP, пересчёт параметров и повторное открытие FCStd. Проверка графического интерфейса на macOS и Linux пока не проводилась.
+
+### Install
+
+[Download for Windows, macOS and Linux](https://github.com/unonaft83/fullarccad/releases/download/v0.2.309/FullArcCAD-0.2.309-FreeCAD-workbench.zip) · [SHA-256](https://github.com/unonaft83/fullarccad/releases/download/v0.2.309/SHA256SUMS.txt)
+
+Requires FreeCAD 26.3. Extract the entire ZIP, open **Install-FullArcCAD.FCMacro** in FreeCAD and confirm the path. Restart FreeCAD and select **FullArcCAD**. To upgrade, first close FreeCAD and move the old folder outside `Mod`. [Install, upgrade and roll back](https://github.com/unonaft83/fullarccad/blob/v0.2.309/packaging/INSTALL.md)
+
+### Changes
+
+- First installable release of the fork. One offline package includes the workbench, icons and example models for all three platforms. The installer finds the active profile and preserves existing installations.
+- Launch from the FreeCAD workbench selector. The Fusion-style **Modify** menu lists commands and shortcuts. Press **S** to search, or open **More** to reach groups on narrow windows.
+- Tested on Windows x64 with FreeCAD 26.3, including sketch extrusion, STEP exchange, parameter updates and FCStd reopening. GUI testing on macOS and Linux is still pending.

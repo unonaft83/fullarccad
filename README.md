@@ -6,19 +6,17 @@
 
 FullArcCAD добавляет в FreeCAD рабочее пространство с лентой инструментов в стиле Fusion 360. Можно начертить эскиз, выдавить деталь, связать размеры формулами и сохранить модель в обычном файле FCStd.
 
-[Скачать исходники](https://github.com/unonaft83/fullarccad/archive/refs/heads/main.zip) · [Примеры моделей](source-runtime/examples) · [Видеообзор на английском](https://youtu.be/rxC4_jMuJPE)
+[![Скачать выпуск](https://img.shields.io/github/v/release/unonaft83/fullarccad?label=FullArcCAD&color=007cba)](https://github.com/unonaft83/fullarccad/releases/latest) **[Скачать для Windows, macOS и Linux](https://github.com/unonaft83/fullarccad/releases/latest)** · [История изменений](CHANGELOG.md)
+
+[Примеры моделей](source-runtime/examples) · [Видеообзор на английском](https://youtu.be/rxC4_jMuJPE)
 
 ## Запуск из FreeCAD
 
+Распакуйте весь ZIP из Releases. В FreeCAD 26.3 откройте **Install-FullArcCAD.FCMacro** через **Файл → Открыть**, подтвердите путь и перезапустите FreeCAD. Для всех трёх платформ используется один пакет с примерами моделей.
+
 После установки выберите **FullArcCAD** в обычном переключателе верстаков FreeCAD. Открытый документ останется на экране. Кнопка **Back to FreeCAD** вернёт вас в предыдущий верстак.
 
-**Установка для FreeCAD 26.3 на Windows.** Если у вас есть Git, один раз выполните в PowerShell и перезапустите FreeCAD.
-
-```powershell
-git clone https://github.com/unonaft83/fullarccad.git "$env:APPDATA\FreeCAD\v26-3\Mod\FullArcCAD"
-```
-
-**Установка из ZIP на любой платформе.** Откройте **Вид → Панели → Консоль Python** и выполните `App.getUserAppDataDir()`, чтобы узнать путь к каталогу данных FreeCAD. Распакуйте исходники в подпапку `Mod/FullArcCAD`, так чтобы файл `InitGui.py` оказался непосредственно в ней. Перезапустите FreeCAD и выберите верстак. [Скачать ZIP](https://github.com/unonaft83/fullarccad/archive/refs/heads/main.zip) · [Установить FreeCAD 26.3](https://github.com/FreeCAD/FreeCAD/releases/tag/26.3)
+[Инструкция по установке](packaging/INSTALL.md) · [FreeCAD 26.3](https://github.com/FreeCAD/FreeCAD/releases/tag/26.3)
 
 ![Лента FullArcCAD. Под иконками каждой группы расположено меню с полными названиями команд](docs/images/ribbon.png)
 

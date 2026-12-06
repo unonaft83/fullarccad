@@ -136,7 +136,7 @@ def check_workspace(profile):
     Gui.activateWorkbench("PartWorkbench")
     Gui.updateGui()
     assert Gui.fluxcad_workspace.restored
-    entry = Path(__file__).resolve().parents[1] / "source-runtime" / "FullArcCAD.FCMacro"
+    entry = Path(App.getUserAppDataDir()) / "Mod/FullArcCAD/source-runtime/FullArcCAD.FCMacro"
     runpy.run_path(str(entry), run_name="__main__")
     assert Gui.fluxcad_workspace.toolbar.isVisible() and not Gui.fluxcad_workspace.native_workbench
     Gui.fluxcad_workspace.leave()
