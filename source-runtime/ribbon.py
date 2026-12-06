@@ -4,26 +4,32 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets as W
+from ribbon_page import DocumentTitle, MenuButton, RibbonHeader, RibbonPage
 
 STYLE = '''
-QToolBar#FluxCADToolbar {background:#f5f5f5;border:0;border-bottom:1px solid #d6d6d6;padding:0;spacing:0;}
-QWidget#FluxRibbon {background:#f5f5f5;color:#333;font-family:"Yu Gothic UI";font-size:12px;}
-QFrame#FluxTop {background:#e9e9e9;border-bottom:1px solid #d6d6d6;}
-QToolButton:enabled {color:#303740;}
-QToolButton {padding:1px 4px;border:1px solid transparent;border-radius:2px;}
-QWidget#FluxRibbon QToolButton:hover {background:#dcebf7;border:1px solid #9bc4e5;}
-QWidget#FluxRibbon QToolButton:pressed {background:#c4e0f5;}
-QTabBar::tab {background:transparent;padding:3px 15px;color:#555;border:0;border-bottom:2px solid transparent;}
-QTabBar::tab:selected {color:#303030;border-bottom:2px solid #444;font-weight:bold;}
-QTabBar::tab:disabled {color:#a6aaae;}
-QFrame#FluxGroup {border-right:1px solid #d3d3d3;}
-QToolButton#FluxGroupLabel {padding:0px 8px;font-size:11px;color:#4c5259;}
-QToolButton#FluxWorkspace {border:1px solid #c4c4c4;border-radius:4px;background:#f9f9f9;font-size:13px;}
-QLabel#FluxDocTitle {color:#636971;font-size:12px;}
-QMenu {background:#fff;color:#303740;border:1px solid #c1c7ce;padding:5px;}
-QMenu::item {padding:6px 30px 6px 12px;}
-QMenu::item:selected {background:#dcebf7;}
-QMenu::separator {height:1px;background:#e2e5e7;margin:4px 10px;}
+QWidget#FluxRibbon {background:#f6f8fa;color:#233746;}
+QFrame#FluxTop {background:#e9eff3;border-bottom:1px solid #ced9df;}
+QToolButton, QPushButton {min-width:0px;color:#233746;padding:2px 5px;border:1px solid transparent;border-radius:4px;background:transparent;}
+QToolButton:disabled, QPushButton:disabled {color:#85929c;}
+QToolButton:hover, QPushButton:hover, QTabBar::tab:hover {background:#e0edf1;}
+QToolButton:checked, QToolButton:pressed, QPushButton:pressed {background:#c7e6e6;}
+QToolButton:focus, QPushButton:focus, QTabBar:focus {border:1px solid #217982;}
+QTabBar::tab {background:transparent;border:0;padding:4px 12px;color:#405565;border-bottom:3px solid transparent;}
+QTabBar::tab:selected {background:#e5f1f7;color:#153b50;border-bottom:3px solid #137ead;font-weight:bold;}
+QTabBar QToolButton {background:#f6f8fa;border:1px solid #cbd7df;}
+QTabBar QToolButton::left-arrow {image:url("__ICON_DIR__/menu-back.svg");width:10px;height:10px;}
+QTabBar QToolButton::right-arrow {image:url("__ICON_DIR__/menu-chevron.svg");width:10px;height:10px;}
+QTabBar::tab:disabled {color:#85929c;}
+QFrame#FluxGroup {border-right:1px solid #d5dfe3;}
+QPushButton#FluxGroupLabel, QPushButton#FluxOverflow {padding:2px 18px 2px 6px;color:#304858;}
+QPushButton#FluxWorkspace {padding:2px 18px 2px 8px;background:#f8fbfc;border:1px solid #bccbd2;}
+QPushButton#FluxGroupLabel:hover, QPushButton#FluxGroupLabel:pressed {background:#167da5;color:white;border-radius:2px;}
+QMenu::right-arrow {image:url("__ICON_DIR__/menu-chevron.svg");width:10px;height:10px;}
+QLabel#FluxDocTitle {color:#536777;}
+QMenu {background:#fff;color:#253743;border:1px solid #b8c8d0;padding:4px;}
+QMenu::item {padding:4px 26px 4px 8px;}
+QMenu::item:selected {background:#d9ebf6;color:#173844;}
+QMenu::separator {height:1px;background:#dce5e8;margin:4px 8px;}
 '''
 
 
@@ -43,6 +49,11 @@ def build(ws):
         ico = QtGui.QIcon(path if os.path.exists(path) else ':/icons/'+icon+'.svg')
         a = QtGui.QAction(ico,text,root)
         a.triggered[bool].connect(__import__('builtins')._fullarc_qt_slot(lambda checked=False: ws.safe(callback),(1, 0, False, False)))
+        if shortcut:
+            # Show the key in menus while keeping window-wide shortcuts out of text editors.
+            a.setShortcutContext(QtCore.Qt.WidgetShortcut)
+            a.setShortcut(QtGui.QKeySequence(shortcut))
+            a.setShortcutVisibleInContextMenu(True)
         a.setToolTip(text + ('  ['+shortcut+']' if shortcut else ''))
         ws.actions.append((a,shortcut,callback))
         ws.ribbon_actions[key] = a
@@ -53,22 +64,29 @@ def build(ws):
 
     action('new',tr('新規デザイン'),'document-new',command('Std_New'))
     action('open',tr('開く…'),'document-open',command('Std_Open'))
+    try:
+        import PathGui  # registers the native CAM icons in Qt's resource system
+    except ImportError:
+        pass
+    def cam_icon(native, fallback):
+        return native if QtCore.QFile.exists(':/icons/' + native + '.svg') else fallback
+
     import cam_post_ui
     import cam_sim_ui
     import cam_face_ui
     import cam_drill_ui
     import cam_pocket_ui
-    action('cam_post',tr('Gコード出力…','Post Process / G-code…'),'Path-Post',__import__('builtins')._fullarc_qt_slot(lambda:cam_post_ui.show(ws),(0, 0, False, False)))
-    action('cam_sim',tr('加工シミュレーション…','Machining Simulation…'),'CAM_Simulator',__import__('builtins')._fullarc_qt_slot(lambda:cam_sim_ui.show(ws),(0, 0, False, False)))
-    action('cam_face',tr('面加工…','Facing…'),'Path-MillFace',__import__('builtins')._fullarc_qt_slot(lambda:cam_face_ui.show(ws),(0, 0, False, False)))
-    action('cam_drill',tr('穴あけ加工…','Drilling…'),'Path-Drilling',__import__('builtins')._fullarc_qt_slot(lambda:cam_drill_ui.show(ws),(0, 0, False, False)))
-    action('cam_pocket',tr('2Dポケット加工…','2D Pocket…'),'Path-Pocket',__import__('builtins')._fullarc_qt_slot(lambda:cam_pocket_ui.show(ws),(0, 0, False, False)))
+    action('cam_post',tr('Gコード出力…','Post Process / G-code…'),cam_icon('CAM_Post','document-export'),__import__('builtins')._fullarc_qt_slot(lambda:cam_post_ui.show(ws),(0, 0, False, False)))
+    action('cam_sim',tr('加工シミュレーション…','Machining Simulation…'),cam_icon('CAM_Simulator','media-playback-start'),__import__('builtins')._fullarc_qt_slot(lambda:cam_sim_ui.show(ws),(0, 0, False, False)))
+    action('cam_face',tr('面加工…','Facing…'),cam_icon('CAM_Face','surface-offset'),__import__('builtins')._fullarc_qt_slot(lambda:cam_face_ui.show(ws),(0, 0, False, False)))
+    action('cam_drill',tr('穴あけ加工…','Drilling…'),cam_icon('CAM_Drilling','hole'),__import__('builtins')._fullarc_qt_slot(lambda:cam_drill_ui.show(ws),(0, 0, False, False)))
+    action('cam_pocket',tr('2Dポケット加工…','2D Pocket…'),cam_icon('CAM_Pocket','PartDesign_Pocket'),__import__('builtins')._fullarc_qt_slot(lambda:cam_pocket_ui.show(ws),(0, 0, False, False)))
     import cam_profile_ui
-    action('cam_profile',tr('2D輪郭加工…','2D Contour…'),'Path-Profile',__import__('builtins')._fullarc_qt_slot(lambda:cam_profile_ui.show(ws),(0, 0, False, False)))
+    action('cam_profile',tr('2D輪郭加工…','2D Contour…'),cam_icon('CAM_Profile','polyline'),__import__('builtins')._fullarc_qt_slot(lambda:cam_profile_ui.show(ws),(0, 0, False, False)))
     import cam_setup_ui
     action('cam_setup',tr('加工セットアップ…','Machining Setup…'),'preferences-system',__import__('builtins')._fullarc_qt_slot(lambda:cam_setup_ui.show(ws),(0, 0, False, False)))
     import bom_ui
-    action('bom',tr('部品表を作成…','Create Bill of Materials…'),'spreadsheet',__import__('builtins')._fullarc_qt_slot(lambda:bom_ui.show(ws),(0, 0, False, False)))
+    action('bom',tr('部品表を作成…','Create Bill of Materials…'),'parameters',__import__('builtins')._fullarc_qt_slot(lambda:bom_ui.show(ws),(0, 0, False, False)))
     import solidworks_import
     solidworks_import.register()
     action('solidworks_open',tr('SolidWorksを読み込み…','Import SolidWorks…'),'document-open',__import__('builtins')._fullarc_qt_slot(lambda:solidworks_import.show(ws),(0, 0, False, False)))
@@ -158,7 +176,7 @@ def build(ws):
     action('face_offset',tr('面をオフセット…','Offset Face…'),'shell',__import__('builtins')._fullarc_qt_slot(lambda:ws.face_offset.start(),(0, 0, False, False)))
     ws.solid_action_keys.append('face_offset')
     import defeature_ui
-    action('delete_faces',tr('面を削除して埋める…','Delete Faces and Heal…'),'Part_Defeaturing',__import__('builtins')._fullarc_qt_slot(lambda:defeature_ui.show(ws),(0, 0, False, False)))
+    action('delete_faces',tr('面を削除して埋める…','Delete Faces and Heal…'),'surface-patch',__import__('builtins')._fullarc_qt_slot(lambda:defeature_ui.show(ws),(0, 0, False, False)))
     ws.solid_action_keys.append('delete_faces')
     import solid_draft_ui
     action('solid_draft',tr('抜き勾配…','Solid Face Draft…'),'PartDesign_Draft',__import__('builtins')._fullarc_qt_slot(lambda:solid_draft_ui.show(ws),(0, 0, False, False)))
@@ -188,7 +206,7 @@ def build(ws):
     action('coordinate_axis',tr('座標と方向で構築軸…','Construction Axis by Coordinates…'),'construction-axis',__import__('builtins')._fullarc_qt_slot(lambda:coordinate_axis_ui.show(ws),(0, 0, False, False)))
     ws.solid_action_keys.append('coordinate_axis')
     import coordinate_point_ui
-    action('coordinate_point',tr('座標で構築点…','Construction Point by Coordinates…'),'vertex-point',__import__('builtins')._fullarc_qt_slot(lambda:coordinate_point_ui.show(ws),(0, 0, False, False)))
+    action('coordinate_point',tr('座標で構築点…','Construction Point by Coordinates…'),'point',__import__('builtins')._fullarc_qt_slot(lambda:coordinate_point_ui.show(ws),(0, 0, False, False)))
     ws.solid_action_keys.append('coordinate_point')
     import vertex_point_ui
     import three_plane_ui
@@ -269,7 +287,7 @@ def build(ws):
                                            'Align two vertices, two planar faces or two cylinder axes.'))
     action('join',tr('結合'),'Part_Fuse',__import__('builtins')._fullarc_qt_slot(lambda: ws.boolean(False),(0, 0, False, False)))
     action('cut',tr('切り取り'),'Part_Cut',__import__('builtins')._fullarc_qt_slot(lambda: ws.boolean(True),(0, 0, False, False)))
-    action('intersect',tr('交差部分を残す','Intersect'),'Part_Common',__import__('builtins')._fullarc_qt_slot(lambda:ws.boolean('intersect'),(0, 0, False, False)))
+    action('intersect',tr('交差部分を残す','Intersect'),'interference',__import__('builtins')._fullarc_qt_slot(lambda:ws.boolean('intersect'),(0, 0, False, False)))
     ws.solid_action_keys.append('intersect')
     action('component',tr('コンポーネントを作成…','Create Components…'),'component',ws.create_component)
     action('duplicate_component',tr('コンポーネントを複製','Duplicate Component'),'component',ws.duplicate_component)
@@ -307,7 +325,7 @@ def build(ws):
     tabs_action.setCheckable(True)
     tabs_action.setChecked(ws.bottom_tabs_visible)
     tabs_action.setToolTip(tr('下段のドキュメントタブと加工履歴をまとめて表示 / 非表示'))
-    action('native',tr('FreeCAD 標準UIに戻す'),'preferences-system',ws.restore)
+    action('native',tr('FreeCAD 標準UIに戻す'),'preferences-system',ws.leave)
     ws.sketch_action_keys = []
     sketch_commands = [
         ('line',tr('線分'),'line','Sketcher_CreateLine'),
@@ -591,29 +609,36 @@ def build(ws):
     for key,text,method in [('top',tr('上面'),'viewTop'),('front',tr('正面'),'viewFront'),('right',tr('右側面'),'viewRight')]:
         action(key,text,'Part_Box',__import__('builtins')._fullarc_qt_slot(lambda m=method: getattr(Gui.activeDocument().activeView(),m)() if Gui.activeDocument() else None,(1, 0, False, False)))
 
-    def button(parent_layout, a, large=False, compact=False):
+    def button(parent_layout, a, large=False):
         b = W.QToolButton()
         b.setDefaultAction(a)
         b.setIconSize(QtCore.QSize(26,26) if large else QtCore.QSize(16,16))
         b.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly)
         if large:
-            b.setFixedSize(40,34)
-        if compact:
-            b.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly)
-            b.setFixedSize(40,34)
+            b.setFixedSize(36,32)
+        b.setAccessibleName(a.text())
+        if a.text() not in a.toolTip():
+            b.setToolTip(a.text() + '\n' + a.toolTip())
         b.setObjectName('FluxIcon_'+a.text())
         parent_layout.addWidget(b)
         return b
 
-    top = W.QFrame()
+    top = RibbonHeader()
     top.setObjectName('FluxTop')
     row = W.QHBoxLayout(top)
     row.setContentsMargins(10,0,10,0)
     row.setSpacing(4)
     brand = W.QLabel('FullArc<span style="color:#1689bf">CAD</span>')
     brand.setObjectName('FullArcCADBrand')
-    brand.setStyleSheet('font-size:16px;font-weight:700;margin-right:16px;color:#303740;')
+    brand.setStyleSheet('font-size:16px;font-weight:700;margin-right:6px;color:#303740;')
     row.addWidget(brand)
+    workspace=MenuButton();workspace.setObjectName('FluxWorkspace');workspace.setText(tr('デザイン'))
+    ws.workspace_button=workspace;ws.drawing_mode=False
+    workspace_menu=W.QMenu(workspace)
+    workspace_menu.setObjectName('FluxWorkspaceMenu')
+    build_workspace_menu(ws,workspace_menu,tr)
+    workspace.setMenu(workspace_menu)
+    row.addWidget(workspace)
     file_button = W.QToolButton()
     file_button.setText(tr('ファイル'))
     file_menu = W.QMenu(file_button)
@@ -627,13 +652,13 @@ def build(ws):
     row.addWidget(file_button)
     for key in ['save','undo','redo']:
         button(row,ws.ribbon_actions[key])
-    row.addStretch()
-    ws.doc_title = W.QLabel(tr('無題のデザイン'))
+    ws.doc_title = DocumentTitle(tr('無題のデザイン'))
     ws.doc_title.setObjectName('FluxDocTitle')
-    row.addWidget(ws.doc_title)
-    row.addStretch()
+    ws.doc_title.setAlignment(QtCore.Qt.AlignCenter)
+    ws.doc_title.setSizePolicy(W.QSizePolicy.Ignored,W.QSizePolicy.Preferred)
+    row.addWidget(ws.doc_title,1)
     options = W.QToolButton()
-    options.setText(tr('設定 ▾'))
+    options.setText(tr('設定 ▾').rstrip(' ▾▼'))
     menu = W.QMenu(options)
     menu.setObjectName('FluxSettingsMenu')
     gltf_action=menu.addAction(tr('glTF 表示設定（材質・アニメーション）…'))
@@ -653,7 +678,6 @@ def build(ws):
     view_menu=W.QMenu(tr('表示'),menu);view_menu.setObjectName('FluxSettingsView');menu.addMenu(view_menu)
     ws.ribbon_menus['設定.表示']=view_menu
     for key in ['fit','fit_selection','look_at_face','grid','grid_settings','axes','bottom_tabs','top','front','right']:view_menu.addAction(ws.ribbon_actions[key])
-    menu.addAction(ws.ribbon_actions['bottom_tabs'])
     native_menu = menu.addAction(tr('FreeCAD メニューバーを表示 / 非表示'))
     native_menu.triggered[bool].connect(__import__('builtins')._fullarc_qt_slot(lambda: ws.main.menuBar().setVisible(not ws.main.menuBar().isVisible()),(0, 0, False, False)))
     nav_menu = W.QMenu(tr('マウス操作'),menu);nav_menu.setObjectName('FluxSettingsMouse');menu.addMenu(nav_menu)
@@ -667,22 +691,19 @@ def build(ws):
     options.setMenu(menu)
     options.setPopupMode(W.QToolButton.InstantPopup)
     row.addWidget(options)
+    back = button(row,ws.ribbon_actions['native'])
+    back.setToolButtonStyle(QtCore.Qt.ToolButtonTextOnly)
+    back.setText(tr('FreeCAD に戻る','Back to FreeCAD'))
+    back.setObjectName('FluxBackToFreeCAD')
     layout.addWidget(top)
-    top.setFixedHeight(26)
+    top.setMinimumHeight(31)
 
-    body=W.QHBoxLayout();body.setContentsMargins(10,0,4,0);body.setSpacing(10)
-    workspace=W.QToolButton();workspace.setObjectName('FluxWorkspace');workspace.setText(tr('デザイン'))
-    ws.workspace_button=workspace;ws.drawing_mode=False
-    workspace.setFixedSize(94,62)
-    workspace_menu=W.QMenu(workspace)
-    workspace_menu.setObjectName('FluxWorkspaceMenu')
-    build_workspace_menu(ws,workspace_menu,tr)
-    workspace.setMenu(workspace_menu);workspace.setPopupMode(W.QToolButton.InstantPopup)
-    body.addWidget(workspace)
-    right=W.QVBoxLayout();right.setContentsMargins(0,0,0,0);right.setSpacing(0)
+    right=W.QVBoxLayout();right.setContentsMargins(8,0,6,0);right.setSpacing(0)
     tabrow = W.QHBoxLayout();tabrow.setContentsMargins(0,0,0,0)
     ws.ribbon_tabs = W.QTabBar()
-    ws.ribbon_tabs.setFixedHeight(26)
+    ws.ribbon_tabs.setMinimumHeight(29)
+    ws.ribbon_tabs.setUsesScrollButtons(True)
+    ws.ribbon_tabs.setElideMode(QtCore.Qt.ElideNone)
     ws.ribbon_tabs.setExpanding(False);ws.ribbon_tabs.setDrawBase(False)
     ws.tab_indices={'solid':0,'surface':1,'mesh':2,'sheet':3,'plastic':4,'manage':5,'utilities':6,'sketch':7,'drawing':8}
     for name in [tr('ソリッド'),tr('サーフェス'),tr('メッシュ'),tr('シートメタル'),tr('プラスチック'),tr('管理'),tr('ユーティリティ'),tr('スケッチ'),tr('図面','Drawing')]:
@@ -691,12 +712,15 @@ def build(ws):
     ws.ribbon_tabs.setTabVisible(ws.tab_indices['drawing'],False)
     ws.ribbon_tabs.setSizePolicy(W.QSizePolicy.Expanding,W.QSizePolicy.Fixed)
     tabrow.addWidget(ws.ribbon_tabs,1)
-    button(tabrow,ws.ribbon_actions['search'])
+    search = button(tabrow,ws.ribbon_actions['search'])
+    search.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
+    search.setText(tr('検索','Search'))
+    search.setToolTip(ws.ribbon_actions['search'].toolTip())
     right.addLayout(tabrow)
     ws.ribbon_stack = W.QStackedWidget()
-    ws.ribbon_stack.setFixedHeight(54)
+    ws.ribbon_stack.setMinimumHeight(58)
     ws.ribbon_stack.setSizePolicy(W.QSizePolicy.Ignored,W.QSizePolicy.Fixed)
-    right.addWidget(ws.ribbon_stack);body.addLayout(right,1);layout.addLayout(body)
+    right.addWidget(ws.ribbon_stack);layout.addLayout(right)
 
     def populate(menu,keys,path):
         # Keep Python wrappers alive across native workbench switches (PySide 6).
@@ -712,46 +736,39 @@ def build(ws):
                 a=ws.ribbon_actions[key];menu.addAction(a)
                 if not a.property('FluxMenuPath'):a.setProperty('FluxMenuPath',path)
 
-    def page(name,groups, compact=False):
-        page = W.QWidget()
-        row = W.QHBoxLayout(page)
-        row.setContentsMargins(0,0,0,0)
-        row.setSpacing(5)
+    def page(name,groups):
+        page = RibbonPage()
         for title, keys, featured in groups:
             frame = W.QFrame()
             frame.setObjectName('FluxGroup')
             group = W.QVBoxLayout(frame)
-            group.setContentsMargins(2,0,7,0)
+            group.setContentsMargins(2,1,5,1)
             group.setSpacing(0)
             icons = W.QHBoxLayout()
             icons.setSpacing(1)
-            for key in featured:
-                button(icons,ws.ribbon_actions[key],True,compact)
+            shortcuts = [button(icons,ws.ribbon_actions[key],True) for key in featured]
             group.addLayout(icons)
-            label = W.QToolButton()
+            label = MenuButton(title)
             label.setObjectName('FluxGroupLabel')
-            label.setFixedHeight(18)
-            label.setText(title)
-            dropdown = W.QMenu(label)
+            label.setSizePolicy(W.QSizePolicy.Expanding,W.QSizePolicy.Fixed)
+            dropdown = W.QMenu(title,label)
             populate(dropdown,keys,name+' > '+title)
             ws.ribbon_menus[name+'.'+title]=dropdown
             label.setMenu(dropdown)
-            label.setPopupMode(W.QToolButton.InstantPopup)
-            group.addWidget(label,0,QtCore.Qt.AlignHCenter)
-            row.addWidget(frame)
-        row.addStretch()
+            group.addWidget(label)
+            page.add_group(frame,label,shortcuts,'finish_sketch' in featured)
         ws.ribbon_stack.addWidget(page)
     action('scale_dimensions',tr('寸法で拡大・縮小…','Resize by Dimensions…'),'mesh-scale',__import__('builtins')._fullarc_qt_slot(lambda:ws.dimension_scale.start(),(0, 0, False, False))).setToolTip(tr('現在寸法を確認し、X・Y・Zの増減量をmmで指定します。','Show current dimensions and enter signed X/Y/Z changes in mm.'))
     action('interference',tr('干渉チェック…','Interference…'),'interference',__import__('builtins')._fullarc_qt_slot(lambda:ws.interference.start(),(0, 0, False, False))).setToolTip(tr('ボディ同士の重なりを赤く表示し、干渉体積を確認します。','Inspect overlapping bodies and show shared volume in red.'))
     ws.solid_action_keys.append('interference')
     import all_edges_fillet_ui
-    action('all_edges_fillet',tr('全辺フィレット…','All Edges Fillet…'),'fillet',__import__('builtins')._fullarc_qt_slot(lambda:all_edges_fillet_ui.show(ws),(0, 0, False, False)))
+    action('all_edges_fillet',tr('全辺フィレット…','All Edges Fillet…'),'Part_Fillet',__import__('builtins')._fullarc_qt_slot(lambda:all_edges_fillet_ui.show(ws),(0, 0, False, False)))
     ws.solid_action_keys.append('all_edges_fillet')
     import tapered_extrude_ui
     action('tapered_extrude',tr('テーパー押し出し…','Tapered Extrude…'),'extrude',__import__('builtins')._fullarc_qt_slot(lambda:tapered_extrude_ui.show(ws),(0, 0, False, False)))
     ws.solid_action_keys.append('tapered_extrude')
     import split_face_ui
-    action('split_face',tr('面を分割…','Split Face…'),'split',__import__('builtins')._fullarc_qt_slot(lambda:split_face_ui.show(ws),(0, 0, False, False)))
+    action('split_face',tr('面を分割…','Split Face…'),'split-body',__import__('builtins')._fullarc_qt_slot(lambda:split_face_ui.show(ws),(0, 0, False, False)))
     ws.solid_action_keys.append('split_face')
     import text_sketch_ui
     action('text_sketch',tr('文字をスケッチ曲線にする…','Text as Sketch Curves…'),'Draft_ShapeString',__import__('builtins')._fullarc_qt_slot(lambda:text_sketch_ui.show(ws),(0, 0, False, False)))
@@ -790,7 +807,7 @@ def build(ws):
            ['horizontal','vertical','tangent','equal','parallel','perpendicular','fix','symmetric']),
           (tr('検査'),['measure','validate_sketch'],['measure']),
           (tr('選択'),['select_sketch'],['select_sketch']),
-          (tr('スケッチを終了'),['finish_sketch'],['finish_sketch'])],compact=True)
+          (tr('スケッチを終了'),['finish_sketch'],['finish_sketch'])])
     page(tr('ユーティリティ'),[(tr('ナビゲーション'),['fit','fit_selection','look_at_face','top','front','right'],['fit','top','front','right']),
           (tr('表示設定'),['grid','grid_settings','axes','bottom_tabs','appearance','named_views'],['grid','axes']),(tr('検査'),['native_measure','measure','interference','section_analysis','cross_sections','edge_comb','surface_curvature','draft_analysis','check_geometry'],['native_measure'])])
     page(tr('メッシュ'),[(tr('挿入'),['insert','insert_native'],['insert']),
@@ -829,7 +846,7 @@ def build(ws):
            lambda:independent_sheet_ui.show(ws,'Bend',bend_mode='sketch'))
     action('independent_sheet_sketch',tr('曲げ線付き展開スケッチ','Developed sketch with bend lines'),'sheet-unfold',lambda:independent_sheet_ui.unfold_sketch(ws))
     action('independent_sheet_refresh',tr('独自展開を一括更新','Refresh all independent developments'),'sheet-unfold',lambda:independent_sheet_ui.refresh_flats(ws))
-    action('independent_sheet_dxf',tr('独自展開DXF…','Independent developed DXF…'),'export',lambda:independent_sheet_ui.export(ws))
+    action('independent_sheet_dxf',tr('独自展開DXF…','Independent developed DXF…'),'drawing-export',lambda:independent_sheet_ui.export(ws))
     action('independent_sheet_table',tr('独自曲げ表CSV…','Independent bend table CSV…'),'export',lambda:independent_sheet_ui.export_table(ws))
     page(tr('シートメタル'),[
         (tr('スケッチ'),['sketch','sketch_plane','rectangle','edit_sketch'],['sketch']),
@@ -845,7 +862,8 @@ def build(ws):
         (tr('出力','Export'),['export'],['export'])])
     build_manage_page(ws,page,tr)
     ws.ribbon_tabs.currentChanged.connect(__import__('builtins')._fullarc_qt_slot(lambda i: select_ribbon_page(ws,i),(1, 1, False, False)))
-    root.setStyleSheet(STYLE)
+    icon_dir = os.path.join(os.path.dirname(__file__),'icons').replace(os.sep,'/')
+    root.setStyleSheet(STYLE.replace('__ICON_DIR__',icon_dir))
     root.setSizePolicy(W.QSizePolicy.Ignored,W.QSizePolicy.Fixed)
     ws.toolbar.addWidget(root)
     ws.toolbar.setStyleSheet('QToolBar#FluxCADToolbar {padding:0;margin:0;spacing:0;border:0;border-bottom:1px solid #c9cccf;}')

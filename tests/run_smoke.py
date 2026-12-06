@@ -3,6 +3,7 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import tempfile
 
 
@@ -13,6 +14,12 @@ def main():
     root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="fullarccad-test-") as directory:
         profile = Path(directory)
+        addon = profile / "Mod" / "FullArcCAD"
+        addon.mkdir(parents=True)
+        for name in ("InitGui.py", "fullarccad_workbench.py", "package.xml", "LICENSE"):
+            shutil.copy2(root / name, addon / name)
+        shutil.copytree(root / "source-runtime", addon / "source-runtime",
+                        ignore=shutil.ignore_patterns("__pycache__"))
         env = dict(os.environ, FREECAD_USER_HOME=directory,
                    FREECAD_USER_DATA=directory, FREECAD_USER_TEMP=directory,
                    FULLARCCAD_TEST_DIR=directory)
@@ -20,11 +27,10 @@ def main():
         config.write_text("""<FCParameters><FCParamGroup Name="Root">
 <FCParamGroup Name="BaseApp"><FCParamGroup Name="Preferences">
 <FCParamGroup Name="General"><FCBool Name="ShowSplasher" Value="0"/></FCParamGroup>
-<FCParamGroup Name="FluxCAD"><FCText Name="Language">en</FCText></FCParamGroup>
 </FCParamGroup></FCParamGroup></FCParamGroup></FCParameters>""", encoding="utf-8")
         log = profile / "FreeCAD.log"
         command = [args.freecad, "-u", str(config), "-s", str(profile / "system.cfg"),
-                   "--log-file", str(log), str(root / "source-runtime" / "FullArcCAD.FCMacro"),
+                   "--log-file", str(log),
                    str(root / "tests" / "workspace_smoke.FCMacro")]
         try:
             process = subprocess.run(command, env=env, timeout=150)

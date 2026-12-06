@@ -38,6 +38,9 @@ from navigation import FusionMouse
 class Workspace:
     def __init__(self):
         self.main = Gui.getMainWindow()
+        self.restored = False
+        self.entry_workbench = Gui.activeWorkbench().name()
+        self.native_workbench = self.entry_workbench == 'FullArcCADWorkbench'
         from product_brand import install
         install(self.main)
         self.mouse = FusionMouse(self.main,self)
@@ -53,7 +56,7 @@ class Workspace:
         self.layout_params = App.ParamGet('User parameter:BaseApp/Preferences/FluxCAD/Layout')
         self.bottom_tabs_visible = self.layout_params.GetBool('BottomTabsVisible',True)
         self.previous_document_tabs = {}
-        Gui.activateWorkbench('PartWorkbench')
+        self.use_workbench('PartWorkbench')
         self.toolbar = W.QToolBar('FullArcCAD', self.main)
         self.toolbar.setObjectName('FluxCADToolbar')
         self.toolbar.setMovable(False)
@@ -146,7 +149,7 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
 
     def safe(self, callback):
         try:
-            if getattr(self,'native_task_opened',False) and Gui.Control.activeDialog() and not self.current_sketch() and callback!=self.restore:
+            if getattr(self,'native_task_opened',False) and Gui.Control.activeDialog() and not self.current_sketch() and callback!=self.leave:
                 raise ValueError(tr('開いているタスクを確定または閉じてから実行してください。',
                                     'Finish or close the current task before starting another tool.'))
             self.native_task_opened=False
@@ -183,7 +186,8 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
             if self.drag_move.active and callback!=self.start_move:
                 self.drag_move.stop()
             callback()
-            self.refresh()
+            if not getattr(self,'restored',False):
+                self.refresh()
         except Exception as error:
             W.QMessageBox.warning(self.main, 'FullArcCAD', tr(str(error)))
 
@@ -194,6 +198,23 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         W.QMessageBox.information(self.main,tr('表示言語の変更','Display Language'),
             tr('言語設定を保存しました。作業を保存してFluxCADを再起動すると、FreeCADの標準画面も含めて反映されます。',
                'Language saved. Save your work and restart FluxCAD to apply it to FluxCAD and the native FreeCAD interface.'))
+
+    def use_workbench(self, name):
+        if self.native_workbench:
+            # Register native commands without deactivating the ribbon workbench.
+            from importlib import import_module
+            import_module(name.removesuffix('Workbench') + 'Gui')
+        else:
+            Gui.activateWorkbench(name)
+
+    def leave(self):
+        if self.native_workbench:
+            self.restore()
+            Gui.activateWorkbench(Gui.getWorkbench('FullArcCADWorkbench').previous)
+        else:
+            self.restore()
+            if Gui.activeWorkbench().name() != self.entry_workbench:
+                Gui.activateWorkbench(self.entry_workbench)
 
     def workbench_changed(self, name):
         QtCore.QTimer.singleShot(0, __import__('builtins')._fullarc_qt_slot(self.compact))
@@ -214,6 +235,8 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         if getattr(self,'restored',False):
             return
         self.restored = True
+        from product_brand import uninstall
+        uninstall(self.main)
         self.native_fit_guard.close()
         self.save_guard.close()
         prune_widget_refs(self)
@@ -725,7 +748,7 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         self.grid.update()
         placement=App.Placement(self.grid.plane)
         with self.preserve_view():
-            Gui.activateWorkbench('SketcherWorkbench')
+            self.use_workbench('SketcherWorkbench')
             if plane:
                 import model_planes
                 sketch=model_planes.sketch_on_plane(doc,plane)
@@ -772,7 +795,7 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         self.region_picker.clear()
         Gui.Selection.clearSelection()
         with self.preserve_view():
-            Gui.activateWorkbench('SketcherWorkbench')
+            self.use_workbench('SketcherWorkbench')
             Gui.activeDocument().setEdit(selected.Name)
             self.compact()
         self.refresh()
@@ -832,7 +855,7 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
             with self.preserve_view():
                 Gui.activeDocument().resetEdit()
                 App.ActiveDocument.recompute()
-                Gui.activateWorkbench('PartWorkbench')
+                self.use_workbench('PartWorkbench')
                 self.ribbon_tabs.setCurrentIndex(0)
                 self.compact()
             self.refresh()
@@ -856,7 +879,7 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
             if editing:
                 self.select_sketch_geometry()
                 self.finish_sketch()
-            Gui.activateWorkbench('SketcherWorkbench')
+            self.use_workbench('SketcherWorkbench')
             Gui.Selection.clearSelection()
             Gui.Selection.addSelection(obj)
             command = 'Sketcher_ValidateSketch'

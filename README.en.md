@@ -8,15 +8,23 @@ FullArcCAD adds a Fusion 360–style ribbon workspace to FreeCAD. Sketch a profi
 
 [Download source ZIP](https://github.com/unonaft83/fullarccad/archive/refs/heads/main.zip) · [Browse example models](source-runtime/examples) · [Watch the introduction](https://youtu.be/rxC4_jMuJPE)
 
-## Run in FreeCAD 26.3
+## Open from FreeCAD
 
-1. Install [FreeCAD 26.3](https://github.com/FreeCAD/FreeCAD/releases/tag/26.3) and extract the source ZIP.
-2. In FreeCAD, open **Macro → Macros** and choose the extracted `source-runtime` folder as the user macro directory.
-3. Select **FullArcCAD.FCMacro** and click **Execute**. The macro uses the Python and Qt libraries bundled with FreeCAD.
+Once installed, choose **FullArcCAD** in FreeCAD’s workbench selector. Your current document stays open. Choose **Back to FreeCAD** to return to your previous workbench.
 
-![FullArcCAD ribbon showing sketch, solid creation and modification tools](docs/images/ribbon.png)
+**Install on Windows with FreeCAD 26.3.** If you have Git, run this command once in PowerShell and restart FreeCAD.
 
-FullArcCAD starts in Japanese on a fresh profile. To switch to English, choose **設定 → 表示言語 / Language → English**, save your work and restart FreeCAD with the macro. To return to the standard interface during a session, choose **Settings → Restore FreeCAD UI**.
+```powershell
+git clone https://github.com/unonaft83/fullarccad.git "$env:APPDATA\FreeCAD\v26-3\Mod\FullArcCAD"
+```
+
+**Install from a ZIP on any platform.** In **View → Panels → Python console**, run `App.getUserAppDataDir()` to find FreeCAD’s user data folder. Extract the source files into its `Mod/FullArcCAD` subfolder, with `InitGui.py` directly inside. Restart FreeCAD and select the workbench. [Download ZIP](https://github.com/unonaft83/fullarccad/archive/refs/heads/main.zip) · [Get FreeCAD 26.3](https://github.com/FreeCAD/FreeCAD/releases/tag/26.3)
+
+![FullArcCAD ribbon with a menu below each group of command icons](docs/images/ribbon.png)
+
+Click **Modify** below the icons to open the full group menu. Available keys appear beside their commands, such as **F** for Fillet. Use **Search** (or press **S** in the 3D view) to find commands by name or group. Narrow windows show fewer shortcut icons. Groups that no longer fit are available under **More**.
+
+A fresh FullArcCAD profile starts in English. Existing language choices are preserved. To change the language, open **Settings → Language**. For a one-off launch from an extracted folder, run the [source macro](source-runtime/FullArcCAD.FCMacro).
 
 ## Try the enclosure on the cover
 
@@ -33,7 +41,7 @@ FullArcCAD starts in Japanese on a fresh profile. To switch to English, choose *
 
 ## Compatibility
 
-The source macro was tested on **Windows x64 with FreeCAD 26.3.0, Python 3.13.18 and Qt 6.11**. The regression check covers ribbon startup, document switching, sketch extrusion, STEP export and readback, parameter updates, Undo/Redo, FCStd save and reopen, restoring the FreeCAD UI and relaunching the macro. [Run the GUI smoke test](CONTRIBUTING.md#freecad-gui-smoke-test)
+The workbench and standalone source macro were tested on **Windows x64 with FreeCAD 26.3.0, Python 3.13.18 and Qt 6.11**. The regression check covers ribbon startup, document switching, sketch extrusion, STEP export and readback, parameter updates, Undo/Redo, FCStd save and reopen, restoring the FreeCAD UI and relaunching the macro. [Run the GUI smoke test](CONTRIBUTING.md#freecad-gui-smoke-test)
 
 Startup loads the ribbon and modeling modules once. The translator keeps the English fallback and loads an additional catalog only for the selected language. Restoring the standard UI disconnects the workspace’s save and navigation handlers.
 

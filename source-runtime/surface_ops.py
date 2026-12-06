@@ -96,7 +96,7 @@ def start(ws, key):
             ws.ribbon_tabs.setCurrentIndex(ws.tab_indices['surface'])
             return
     profiles=[obj.Name for obj in Gui.Selection.getSelection()]
-    Gui.activateWorkbench('PartWorkbench')
+    ws.use_workbench('PartWorkbench')
     command = PART_COMMANDS[key][0]
     if command not in Gui.listCommands() or not Gui.Command.get(command).isActive():
         raise ValueError(tr('輪郭を選択してから開始してください。', 'Select a profile before starting this tool.'))
@@ -224,7 +224,7 @@ def extend(ws, existing=None):
             names = ['Face1']
         if len(names) != 1 or not names[0].startswith('Face') or source.getSubObject(names[0]).ShapeType != 'Face':
             raise ValueError(tr('延長する面を1つ選択してください。', 'Select one face to extend.'))
-    Gui.activateWorkbench('SurfaceWorkbench')
+    ws.use_workbench('SurfaceWorkbench')
     ws.ribbon_tabs.setCurrentIndex(ws.tab_indices['surface'])
     ws.compact()
     dialog = W.QDialog(ws.main)

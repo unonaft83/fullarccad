@@ -19,8 +19,8 @@ LANGUAGES = {
     'it': {'label': 'Italiano', 'freecad': 'Italian'},
     'pt-BR': {'label': 'Português (Brasil)', 'freecad': 'Portuguese (Brazilian)'},
 }
-_language=App.ParamGet(PREFERENCES).GetString('Language','ja')
-if _language not in LANGUAGES:_language='ja'
+_language=App.ParamGet(PREFERENCES).GetString('Language','en')
+if _language not in LANGUAGES:_language='en'
 # The catalog filenames follow locale codes, e.g. pt-BR -> translations_pt_br.
 _catalog = {}
 if _language not in ('ja', 'en'):

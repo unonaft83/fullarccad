@@ -59,9 +59,9 @@ def start(ws, key):
                 boundary.append((obj,name))
         if key=='surface_boundary' and len(boundary)>4:
             raise ValueError(tr('境界サーフェスは2〜4本の辺で作成します。','A Boundary Surface uses 2 to 4 edges.'))
-        Gui.activateWorkbench('SurfaceWorkbench')
+        ws.use_workbench('SurfaceWorkbench')
     elif key.startswith('solid_') or key in ('check_geometry','cross_sections'):
-        Gui.activateWorkbench('PartWorkbench')
+        ws.use_workbench('PartWorkbench')
     command = COMMANDS[key]
     if command not in Gui.listCommands() or not Gui.Command.get(command).isActive():
         raise ValueError(tr('この選択では操作を開始できません。選択を確認してください。',
@@ -99,7 +99,7 @@ def edit_surface(ws, obj):
         raise ValueError(tr('開いている編集を終了してください。','Finish the current edit first.'))
     if obj.Document!=App.ActiveDocument or obj.TypeId not in SURFACE_TYPES:
         raise ValueError(tr('編集するサーフェスを選択してください。','Select the surface to edit.'))
-    Gui.activateWorkbench('SurfaceWorkbench')
+    ws.use_workbench('SurfaceWorkbench')
     ws.region_picker.ticket+=1;ws.region_picker.clear();ws.region_picker.press=None
     if not Gui.activeDocument().setEdit(obj.Name):
         raise ValueError(tr('サーフェスの編集を開始できません。','Cannot start editing this surface.'))

@@ -22,3 +22,14 @@ def install(main):
             if event.type() in (QtCore.QEvent.Show,QtCore.QEvent.WindowTitleChange) and (obj is self.main or isinstance(obj,W.QDialog)):self.update(obj)
             return False
     watcher=BrandFilter();app._fullarc_brand_filter=watcher;app.installEventFilter(watcher);watcher.update(main);return watcher
+
+
+def uninstall(main):
+    from PySide import QtWidgets as W
+    app = W.QApplication.instance()
+    watcher = getattr(app, '_fullarc_brand_filter', None)
+    if watcher is not None:
+        app.removeEventFilter(watcher)
+        del app._fullarc_brand_filter
+        watcher.deleteLater()
+        main.setWindowTitle(main.windowTitle().removeprefix(APP_NAME + ' — '))

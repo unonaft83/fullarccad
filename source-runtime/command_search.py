@@ -7,13 +7,25 @@ class CommandSearch(W.QDialog):
     def __init__(self,ws):
         super().__init__(ws.main,QtCore.Qt.Popup)
         self.ws=ws;self.setObjectName('FluxCommandSearch')
-        self.setStyleSheet('QDialog#FluxCommandSearch {background:#f5f5f5;border:1px solid #bac2c9;font:12px "Yu Gothic UI";} QListWidget {background:white;border:1px solid #d3d8dc;} QListWidget::item {padding:6px;}')
+        self.setStyleSheet("""
+QDialog#FluxCommandSearch {background:#f6f8fa;border:1px solid #b8c8d0;}
+QLabel {color:#24394a;}
+QLineEdit, QListWidget {background:#fff;color:#24394a;border:1px solid #bacbd3;}
+QLineEdit {padding:5px;selection-background-color:#176a85;selection-color:white;}
+QLineEdit:focus {border:1px solid #167da5;}
+QListWidget::item {padding:5px;}
+QListWidget::item:selected {background:#d9ebf6;color:#173844;}
+""")
         self.resize(390,340)
         layout=W.QVBoxLayout(self)
         layout.addWidget(W.QLabel(tr('コマンドを検索')))
         self.query=W.QLineEdit();self.query.setPlaceholderText(tr('名前で検索  —  Enterで実行 / Escで閉じる'))
         self.results=W.QListWidget()
         layout.addWidget(self.query);layout.addWidget(self.results)
+        self.empty = W.QLabel(tr('一致するコマンドがありません。','No matching commands.'))
+        self.empty.setAlignment(QtCore.Qt.AlignCenter)
+        layout.addWidget(self.empty,1)
+        self.empty.hide()
         self.query.textChanged.connect(__import__('builtins')._fullarc_qt_slot(self.update_results))
         self.query.returnPressed.connect(__import__('builtins')._fullarc_qt_slot(self.run_selected))
         self.results.itemActivated.connect(__import__('builtins')._fullarc_qt_slot(self.run_selected))
@@ -29,7 +41,10 @@ class CommandSearch(W.QDialog):
             if query and query not in (label+' '+path).casefold():continue
             item=W.QListWidgetItem(action.icon(),label+('    '+path if path else ''),self.results)
             item.setData(QtCore.Qt.UserRole,key)
-        if self.results.count():self.results.setCurrentRow(0)
+        has_results = self.results.count() > 0
+        self.empty.setVisible(not has_results)
+        self.results.setVisible(has_results)
+        if has_results:self.results.setCurrentRow(0)
 
     def run_selected(self,*args):
         item=self.results.currentItem()

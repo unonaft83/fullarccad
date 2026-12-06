@@ -76,7 +76,7 @@ def edit(ws,existing=None):
         raise ValueError(tr('編集するブレンド曲線を選択してください。','Select the blend curve to edit.'))
     references=[existing.StartEdge,existing.EndEdge] if existing else selected_edges(doc)
     for r in references:edge(r)
-    Gui.activateWorkbench('SurfaceWorkbench');ws.ribbon_tabs.setCurrentIndex(ws.tab_indices['surface']);ws.compact()
+    ws.use_workbench('SurfaceWorkbench');ws.ribbon_tabs.setCurrentIndex(ws.tab_indices['surface']);ws.compact()
     dialog=W.QDialog(ws.main);dialog.setObjectName('FluxBlendCurve');dialog.setMinimumWidth(400)
     title=tr('ブレンド曲線','Blend Curve');dialog.setWindowTitle(title)
     layout=W.QFormLayout(dialog)

@@ -8,10 +8,52 @@ import traceback
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore
+from PySide import QtCore, QtWidgets as W
+
+
+def check_ribbon(workspace):
+    window = workspace.main
+    window.showNormal()
+    for width in (1280, 900, 640, 480):
+        window.resize(width, 720)
+        for key in ("solid", "manage"):
+            workspace.ribbon_tabs.setCurrentIndex(workspace.tab_indices[key])
+            Gui.updateGui()
+            page = workspace.ribbon_stack.currentWidget()
+            for frame, label, icons, _ in page.groups:
+                if frame.isVisible():
+                    assert label.width() >= label.sizeHint().width(), (width, label.text())
+                    assert frame.rect().contains(label.geometry()), (width, label.text())
+                    assert page.rect().contains(frame.geometry()), (width, label.text(), frame.geometry())
+                    visible = [b for b in icons if b.isVisible()]
+                    assert all(frame.rect().contains(b.geometry()) for b in visible)
+                    assert all(a.geometry().right() < b.x() for a, b in zip(visible, visible[1:]))
+                else:
+                    assert label.menu().menuAction() in page.more.menu().actions()
+                for icon in icons:
+                    if icon.isVisible():
+                        assert not icon.icon().pixmap(24, 24).isNull(), icon.accessibleName()
+            if key == "solid" and width == 1280:
+                assert not page.more.isVisible() and all(
+                    icon.isVisible() for _, _, icons, _ in page.groups for icon in icons
+                )
+    workspace.ribbon_tabs.setCurrentIndex(workspace.tab_indices["solid"])
+    workspace.ribbon_actions["search"].trigger()
+    assert workspace.search_dialog.isVisible()
+    workspace.search_dialog.query.setText("Extrude")
+    assert workspace.search_dialog.results.count() > 0
+    workspace.search_dialog.query.setText("zzz-no-matching-command")
+    assert workspace.search_dialog.empty.isVisible()
+    workspace.search_dialog.close()
+    assert workspace.ribbon.findChild(W.QToolButton, "FluxBackToFreeCAD").isVisible()
+    window.resize(900, 720)
 
 
 def check_workspace(profile):
+    previous = Gui.activeWorkbench().name()
+    assert "FullArcCADWorkbench" in Gui.listWorkbenches()
+    Gui.activateWorkbench("FullArcCADWorkbench")
+    assert Gui.activeWorkbench().name() == "FullArcCADWorkbench"
     import example_tools
     import export_tools
     import i18n
@@ -21,13 +63,23 @@ def check_workspace(profile):
     import save_guard
 
     workspace = Gui.fluxcad_workspace
+    assert workspace.native_workbench
     assert workspace.toolbar.isVisible() and workspace.timer.isActive()
+    check_ribbon(workspace)
     assert i18n.language() == "en"
     assert "translations_de" not in sys.modules
     doc = App.newDocument("ExtrusionTest")
     sketch = model.rectangle(doc, 20, 10)
     pad = model.extrude(doc, sketch, 5)
     assert pad.Shape.isValid() and math.isclose(pad.Shape.Volume, 1000)
+    workspace.sketch()
+    Gui.updateGui()
+    assert workspace.current_sketch() and workspace.toolbar.isVisible() and not workspace.restored
+    finish = workspace.ribbon_stack.currentWidget().groups[-1]
+    assert finish[3] and finish[0].isVisible() and finish[2][0].isVisible()
+    workspace.finish_sketch()
+    Gui.updateGui()
+    assert Gui.fluxcad_workspace is workspace and workspace.current_sketch() is None
     step = str(profile / "extrusion.step")
     export_tools.export_step([pad], step)
     imported = Part.read(step)
@@ -71,17 +123,23 @@ def check_workspace(profile):
     workspace.ribbon_actions["native"].trigger()
     Gui.updateGui()
     assert workspace.restored and not workspace.timer.isActive()
+    assert Gui.activeWorkbench().name() == previous
     assert workspace.toolbar.isHidden()
     i18n.save_language("pt-BR")
-    entry = Path(__file__).resolve().parents[1] / "source-runtime" / "FullArcCAD.FCMacro"
-    runpy.run_path(str(entry), run_name="__main__")
+    Gui.activateWorkbench("FullArcCADWorkbench")
     assert i18n.language() == "pt-BR"
     assert "translations_pt_br" in sys.modules and "translations_de" not in sys.modules
     assert Gui.fluxcad_workspace is not workspace
     assert Gui.fluxcad_workspace.timer.isActive() and Gui.fluxcad_workspace.toolbar.isVisible()
     App.closeDocument(case.Name)
     App.closeDocument(doc.Name)
-    Gui.fluxcad_workspace.restore()
+    Gui.activateWorkbench("PartWorkbench")
+    Gui.updateGui()
+    assert Gui.fluxcad_workspace.restored
+    entry = Path(__file__).resolve().parents[1] / "source-runtime" / "FullArcCAD.FCMacro"
+    runpy.run_path(str(entry), run_name="__main__")
+    assert Gui.fluxcad_workspace.toolbar.isVisible() and not Gui.fluxcad_workspace.native_workbench
+    Gui.fluxcad_workspace.leave()
 
 
 def run():

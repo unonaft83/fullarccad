@@ -89,10 +89,10 @@ def switch(ws, drawing=True):
     if ws.current_sketch() or Gui.Control.activeDialog():
         raise ValueError(tr('先に編集中の操作を完了してください。','Finish the active edit first.'))
     if drawing:
-        Gui.activateWorkbench('TechDrawWorkbench')
+        ws.use_workbench('TechDrawWorkbench')
     else:
         if Gui.activeDocument():Gui.activateView('Gui::View3DInventor',True)
-        Gui.activateWorkbench('PartWorkbench')
+        ws.use_workbench('PartWorkbench')
     set_mode(ws,drawing)
     ws.compact()
 
@@ -111,7 +111,7 @@ def set_mode(ws, drawing):
 def show(ws,page):
     if not page or not App.ActiveDocument or page.Document.Name!=App.ActiveDocument.Name:
         raise ValueError(tr('アクティブ文書の図面を選択してください。','Select a drawing in the active document.'))
-    Gui.activateWorkbench('TechDrawWorkbench')
+    ws.use_workbench('TechDrawWorkbench')
     set_mode(ws,True)
     page.ViewObject.show()
     ws.compact()
@@ -294,7 +294,7 @@ def dimension(ws,kind):
                             'Select an edge on the drawing, or Ctrl-select two vertices/edges. Use drawing geometry.'))
     targets={page_of(s.Object).Name for s in sels if page_of(s.Object)}
     if len(targets)!=1:raise ValueError(tr('同じ図面の要素を選択してください。','Select elements on the same drawing sheet.'))
-    Gui.activateWorkbench('TechDrawWorkbench');set_mode(ws,True)
+    ws.use_workbench('TechDrawWorkbench');set_mode(ws,True)
     Gui.runCommand(DIMENSIONS[kind]);ws.native_task_opened=bool(Gui.Control.activeDialog());ws.compact()
 
 
