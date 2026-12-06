@@ -226,7 +226,7 @@ class Browser(QtCore.QObject):
         self.panel.setObjectName('FluxBrowser')
         self.panel.setStyleSheet('''
 QFrame#FluxBrowser {background:#f6f6f6;border:1px solid #c9cdd1;}
-QTreeWidget {background:#f6f6f6;border:0;font:12px "Yu Gothic UI";outline:0;}
+QTreeWidget {background:#f6f6f6;color:#303740;border:0;font:12px "Yu Gothic UI";outline:0;}
 QTreeWidget::item {height:25px;}
 QTreeWidget::item:selected {background:#d1eee8;color:#12584d;}
 ''')
@@ -238,7 +238,7 @@ QTreeWidget::item:selected {background:#d1eee8;color:#12584d;}
         self.header.setToolButtonStyle(QtCore.Qt.ToolButtonTextOnly)
         self.header.setSizePolicy(W.QSizePolicy.Expanding,W.QSizePolicy.Fixed)
         self.header.setFixedHeight(26)
-        self.header.setStyleSheet('text-align:left;background:#eeeeee;border:0;')
+        self.header.setStyleSheet('text-align:left;background:#eeeeee;color:#303740;border:0;')
         self.header.setCursor(QtCore.Qt.OpenHandCursor)
         self.header.setToolTip(tr('ドラッグで移動／クリックで折りたたみ\n右クリックで左上に戻せます。'))
         self.header.clicked[bool].connect(__import__('builtins')._fullarc_qt_slot(self.toggle))

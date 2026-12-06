@@ -41,7 +41,7 @@ class NativeFitGuard(QtCore.QObject):
     def close(self):
         for action in self.actions:
             try:
-                action.triggered.disconnect(__import__('builtins')._fullarc_qt_slot(self.refit))
+                action.triggered[bool].disconnect(__import__('builtins')._fullarc_qt_slot(self.refit))
                 action.removeEventFilter(self)
             except (RuntimeError, TypeError):
                 pass

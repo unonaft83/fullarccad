@@ -9,6 +9,7 @@ STYLE = '''
 QToolBar#FluxCADToolbar {background:#f5f5f5;border:0;border-bottom:1px solid #d6d6d6;padding:0;spacing:0;}
 QWidget#FluxRibbon {background:#f5f5f5;color:#333;font-family:"Yu Gothic UI";font-size:12px;}
 QFrame#FluxTop {background:#e9e9e9;border-bottom:1px solid #d6d6d6;}
+QToolButton:enabled {color:#303740;}
 QToolButton {padding:1px 4px;border:1px solid transparent;border-radius:2px;}
 QWidget#FluxRibbon QToolButton:hover {background:#dcebf7;border:1px solid #9bc4e5;}
 QWidget#FluxRibbon QToolButton:pressed {background:#c4e0f5;}
@@ -611,7 +612,7 @@ def build(ws):
     row.setSpacing(4)
     brand = W.QLabel('FullArc<span style="color:#1689bf">CAD</span>')
     brand.setObjectName('FullArcCADBrand')
-    brand.setStyleSheet('font-size:16px;font-weight:700;margin-right:16px;')
+    brand.setStyleSheet('font-size:16px;font-weight:700;margin-right:16px;color:#303740;')
     row.addWidget(brand)
     file_button = W.QToolButton()
     file_button.setText(tr('ファイル'))

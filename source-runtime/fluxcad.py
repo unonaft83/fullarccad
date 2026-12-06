@@ -199,6 +199,8 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         QtCore.QTimer.singleShot(0, __import__('builtins')._fullarc_qt_slot(self.compact))
 
     def compact(self):
+        if getattr(self,'restored',False):
+            return
         if hasattr(self,'browser'):
             self.browser.compact()
         for bar in self.main.findChildren(W.QToolBar):

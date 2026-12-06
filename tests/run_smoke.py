@@ -1,0 +1,46 @@
+"""Run the workspace checks in a separate FreeCAD GUI process and profile."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("freecad", help="Path to the FreeCAD GUI executable")
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    with tempfile.TemporaryDirectory(prefix="fullarccad-test-") as directory:
+        profile = Path(directory)
+        env = dict(os.environ, FREECAD_USER_HOME=directory,
+                   FREECAD_USER_DATA=directory, FREECAD_USER_TEMP=directory,
+                   FULLARCCAD_TEST_DIR=directory)
+        config = profile / "user.cfg"
+        config.write_text("""<FCParameters><FCParamGroup Name="Root">
+<FCParamGroup Name="BaseApp"><FCParamGroup Name="Preferences">
+<FCParamGroup Name="General"><FCBool Name="ShowSplasher" Value="0"/></FCParamGroup>
+<FCParamGroup Name="FluxCAD"><FCText Name="Language">en</FCText></FCParamGroup>
+</FCParamGroup></FCParamGroup></FCParamGroup></FCParameters>""", encoding="utf-8")
+        log = profile / "FreeCAD.log"
+        command = [args.freecad, "-u", str(config), "-s", str(profile / "system.cfg"),
+                   "--log-file", str(log), str(root / "source-runtime" / "FullArcCAD.FCMacro"),
+                   str(root / "tests" / "workspace_smoke.FCMacro")]
+        try:
+            process = subprocess.run(command, env=env, timeout=150)
+            report = profile / "result.txt"
+            result = report.read_text(encoding="utf-8") if report.exists() else "Missing test result"
+            if process.returncode or not result.startswith("PASS "):
+                raise RuntimeError(f"FreeCAD exited with {process.returncode}\n{result}")
+            messages = log.read_text(encoding="utf-8", errors="replace")
+            if "Traceback (most recent call last)" in messages or "Failed to disconnect" in messages:
+                raise RuntimeError("FreeCAD reported a Python callback error")
+            print(result)
+        except (RuntimeError, subprocess.TimeoutExpired):
+            if log.exists():
+                print(log.read_text(encoding="utf-8", errors="replace")[-4000:])
+            raise
+
+
+if __name__ == "__main__":
+    main()

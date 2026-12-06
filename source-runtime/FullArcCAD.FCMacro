@@ -1,11 +1,6 @@
-"""Public generic ABI/bootstrap and Python-function adapter for PySide 6.8.
-The source entry point loads the MIT-licensed application modules.
-"""
+"""Load the source workspace with FreeCAD's embedded Python and Qt bindings."""
 import sys,builtins,weakref
 from pathlib import Path
-sys.dont_write_bytecode=True
-if sys.version_info[:2]!=(3,11):
-    raise RuntimeError('FreeCAD with Python 3.11 x64 is required')
 _slot_cache=weakref.WeakValueDictionary()
 def _fullarc_qt_slot(callback,spec=None):
     function=getattr(callback,'__func__',callback)

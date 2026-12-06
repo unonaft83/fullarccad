@@ -94,6 +94,6 @@ class SaveGuard(QtCore.QObject):
         if self.closed:return
         self.closed=True;App.removeDocumentObserver(self)
         for action in self.actions:
-            try:action.triggered.disconnect(__import__('builtins')._fullarc_qt_slot(self.native_finished));action.removeEventFilter(self)
+            try:action.triggered[bool].disconnect(__import__('builtins')._fullarc_qt_slot(self.native_finished));action.removeEventFilter(self)
             except (RuntimeError,TypeError):pass
         self.actions.clear();self.paths.clear()

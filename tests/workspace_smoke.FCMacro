@@ -1,0 +1,103 @@
+"""Companion to run_smoke.py. Run only inside its temporary FreeCAD profile."""
+import math
+import os
+from pathlib import Path
+import runpy
+import sys
+import traceback
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore
+
+
+def check_workspace(profile):
+    import example_tools
+    import export_tools
+    import i18n
+    import model
+    import parameters
+    import Part
+    import save_guard
+
+    workspace = Gui.fluxcad_workspace
+    assert workspace.toolbar.isVisible() and workspace.timer.isActive()
+    assert i18n.language() == "en"
+    assert "translations_de" not in sys.modules
+    doc = App.newDocument("ExtrusionTest")
+    sketch = model.rectangle(doc, 20, 10)
+    pad = model.extrude(doc, sketch, 5)
+    assert pad.Shape.isValid() and math.isclose(pad.Shape.Volume, 1000)
+    step = str(profile / "extrusion.step")
+    export_tools.export_step([pad], step)
+    imported = Part.read(step)
+    assert imported.isValid() and math.isclose(imported.Volume, pad.Shape.Volume)
+    assert App.ActiveDocument == doc
+
+    # Use an upstream document to exercise expression links and Python proxies.
+    target = example_tools.copy_example("case", profile / "case.FCStd")
+    case = App.openDocument(str(target))
+    case.UndoMode = 1
+    old_height = case.PlasticSnap.Height.Value
+    entries = parameters.rows(case)
+    next(row for row in entries if row["name"] == "BossHeight")["formula"] = "18 mm"
+    parameters.apply(case, entries)
+    assert case.PlasticSnap.Height.Value == 20
+    assert case.PlasticSnap.Shape.isValid() and case.PlasticSnap.Shape.Volume > 0
+    case.undo()
+    case.recompute()
+    assert case.PlasticSnap.Height.Value == old_height
+    case.redo()
+    case.recompute()
+    assert case.PlasticSnap.Height.Value == 20
+
+    volume = case.PlasticSnap.Shape.Volume
+    save_guard.write(case)
+    App.closeDocument(case.Name)
+    case = App.openDocument(str(target))
+    case.PlasticSnap.touch()
+    case.recompute()
+    assert case.PlasticSnap.Height.Value == 20 and case.PlasticSnap.Proxy is not None
+    assert case.PlasticSnap.Shape.isValid() and math.isclose(case.PlasticSnap.Shape.Volume, volume)
+    App.setActiveDocument(doc.Name)
+    workspace.refresh()
+    assert workspace.doc_title.text() == doc.Label
+    App.setActiveDocument(case.Name)
+    workspace.refresh()
+    assert workspace.doc_title.text() == case.Label
+
+    # FreeCAD can deliver the deferred toolbar update after returning to its native UI.
+    workspace.workbench_changed("PartWorkbench")
+    workspace.ribbon_actions["native"].trigger()
+    Gui.updateGui()
+    assert workspace.restored and not workspace.timer.isActive()
+    assert workspace.toolbar.isHidden()
+    i18n.save_language("pt-BR")
+    entry = Path(__file__).resolve().parents[1] / "source-runtime" / "FullArcCAD.FCMacro"
+    runpy.run_path(str(entry), run_name="__main__")
+    assert i18n.language() == "pt-BR"
+    assert "translations_pt_br" in sys.modules and "translations_de" not in sys.modules
+    assert Gui.fluxcad_workspace is not workspace
+    assert Gui.fluxcad_workspace.timer.isActive() and Gui.fluxcad_workspace.toolbar.isVisible()
+    App.closeDocument(case.Name)
+    App.closeDocument(doc.Name)
+    Gui.fluxcad_workspace.restore()
+
+
+def run():
+    try:
+        check_workspace(test_profile)
+        result = ("PASS FreeCAD " + ".".join(App.Version()[:3]) + " / Python " +
+                  sys.version.split()[0] + " / Qt " + QtCore.qVersion())
+    except Exception:
+        result = traceback.format_exc()
+    (test_profile / "result.txt").write_text(result, encoding="utf-8")
+    for name in list(App.listDocuments()):
+        App.closeDocument(name)
+    QtCore.QCoreApplication.quit()
+
+
+test_profile = Path(os.environ["FULLARCCAD_TEST_DIR"]).resolve()
+if Path(App.ConfigGet("UserParameter")).resolve() != test_profile / "user.cfg":
+    raise RuntimeError("Run this macro through tests/run_smoke.py in its temporary profile")
+QtCore.QTimer.singleShot(0, run)

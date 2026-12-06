@@ -62,7 +62,7 @@ class SketchSnap(QtCore.QObject):
         self.enabled = False
         App.removeDocumentObserver(self)
         for action, callback in self.actions.items():
-            try: action.triggered.disconnect(__import__('builtins')._fullarc_qt_slot(callback))
+            try: action.triggered[bool].disconnect(__import__('builtins')._fullarc_qt_slot(callback))
             except RuntimeError: pass
         for widget in self.widgets:
             try: widget.removeEventFilter(self)

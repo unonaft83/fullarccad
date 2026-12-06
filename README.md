@@ -1,44 +1,42 @@
+**Русский** · [English](README.en.md)
+
+![FullArcCAD для FreeCAD 26.3. Параметрический корпус с высотой стойки 18 мм](docs/images/fullarccad.png)
+
 # FullArcCAD
 
-**FullArcCAD is now open source under the MIT License.** Development of this release is complete, and its source is available for anyone to use, study, modify, redistribute and use commercially under the license terms.
+FullArcCAD добавляет в FreeCAD рабочее пространство с лентой инструментов в стиле Fusion 360. Можно начертить эскиз, выдавить деталь, связать размеры формулами и сохранить модель в обычном файле FCStd.
 
-FullArcCAD is a FreeCAD add-on that brings a Fusion 360–style modeling workflow to FreeCAD. It includes a ribbon interface, sketches, solid modeling, surfaces, meshes, drawing tools and an independent sheet metal implementation.
+[Скачать исходники](https://github.com/unonaft83/fullarccad/archive/refs/heads/main.zip) · [Примеры моделей](source-runtime/examples) · [Видеообзор на английском](https://youtu.be/rxC4_jMuJPE)
 
-**開発完了に伴い、FullArcCADのソースをMITライセンスで公開しました。** 利用・改変・再配布・商用利用ができます。FreeCADの拡張機能として、Fusion 360風の操作環境を提供します。
+## Запуск в FreeCAD 26.3
 
-## Run from source
+1. Установите [FreeCAD 26.3](https://github.com/FreeCAD/FreeCAD/releases/tag/26.3) и распакуйте ZIP с исходниками.
+2. В FreeCAD откройте **Макрос → Макросы** и выберите папку `source-runtime` в качестве каталога пользовательских макросов.
+3. Выберите **FullArcCAD.FCMacro** и нажмите **Выполнить**. Макрос использует Python и Qt из комплекта FreeCAD.
 
-1. Install a compatible 64-bit FreeCAD separately. The current source entry point targets embedded Python 3.11.
-2. Download this repository as a ZIP and extract it, or clone it with Git.
-3. In FreeCAD, open **Macro → Macros**, set the macro directory to **source-runtime**, then run **FullArcCAD.FCMacro**.
-4. Choose **Settings → Language** and restart to change the UI language.
+![Лента FullArcCAD с инструментами эскиза, создания и редактирования тел](docs/images/ribbon.png)
 
-Windows example, from the repository directory in PowerShell:
+При первом запуске интерфейс FullArcCAD открывается на японском. Чтобы перейти на английский, выберите **設定 → 表示言語 / Language → English**, сохраните работу и перезапустите FreeCAD с макросом. Вернуться к обычному интерфейсу в текущем сеансе можно через **Settings → Restore FreeCAD UI**.
 
-```powershell
-& 'C:\Program Files\FreeCAD 1.1\bin\FreeCAD.exe' "$PWD\source-runtime\FullArcCAD.FCMacro"
-```
+## Попробуйте на модели с обложки
 
-Linux example, with a compatible extracted FreeCAD AppImage:
+1. В ленте выберите **File → Open Example Working Copy… → Parametric plastic enclosure**. Укажите, куда сохранить рабочую копию.
+2. Откройте **Solid → Modify → Change Parameters** и задайте `BossHeight` равным **18 мм**. Высота защёлки пересчитается до **20 мм**.
+3. Примените **Undo**, затем **Redo**. Сохраните и снова откройте FCStd, чтобы проверить связанные размеры.
 
-```sh
-/path/to/squashfs-root/AppRun "$PWD/source-runtime/FullArcCAD.FCMacro"
-```
+| Что попробовать дальше | Где посмотреть |
+| --- | --- |
+| Изменить толщину стенки полого купола | [Модель купола](source-runtime/examples/dome/Hollow-dome-demo.FCStd) |
+| Задать размеры и положение эллипсов в эскизе | [Пример эскиза](source-runtime/examples/ellipse/Positioned-ellipses-demo.FCStd) |
+| Добавить рёбра, стойки и защёлки, экспортировать деталь в STEP | [Модели корпусов и руководство](source-runtime/examples/plastic/README-en.md) |
+| Получить развёртку листовой детали и экспортировать DXF | [Возможности и ограничения модуля листового металла](source-runtime/INDEPENDENT-SHEETMETAL.md) |
 
-日本語 — FreeCADの「マクロ → マクロ」でsource-runtimeフォルダーを選び、FullArcCAD.FCMacroを実行します。ソース起動にネイティブコンパイルは不要です。
+## Совместимость
 
-## Downloads and scope
+Запуск из исходников проверен на **Windows x64, FreeCAD 26.3.0, Python 3.13.18 и Qt 6.11**. Регрессионная проверка охватывает открытие ленты, переключение документов, эскиз и выдавливание, экспорт и чтение STEP, пересчёт параметров, Undo/Redo, сохранение и открытие FCStd, возврат к интерфейсу FreeCAD и повторный запуск макроса. [Как запустить проверку](CONTRIBUTING.md#freecad-gui-smoke-test)
 
-- [Windows installer / portable EXE and Linux DEB / TAR](https://github.com/victriokook/fullarccad-downloads/releases/tag/v0.2.307-native.mirror-combine.preview1)
-- [English introduction video](https://youtu.be/rxC4_jMuJPE)
-- [Source code](source-runtime) and [native packaging recipes](build)
+При запуске лента и инструменты моделирования загружаются один раз. Переводчик держит английский словарь для подстановки и загружает дополнительный словарь только для выбранного языка. При возврате в обычный интерфейс обработчики сохранения и навигации отключаются.
 
-This publication contains the current project source, including independent sheet metal preview 41 and the mirrored-body Combine fix. The downloadable binaries predate this MIT publication and may contain earlier licensing text for project-managed additions. The explicit MIT grant here applies to the project-managed material published in this source release. Third-party components retain their own licenses.
+## Авторы и лицензия
 
-## License
-
-See [LICENSE](LICENSE), [licensing scope](OPEN-SOURCE.md), and [third-party notices](source-runtime/THIRD_PARTY_NOTICES.md). The bundled MIT reader retains its original notice. FreeCAD and its runtime dependencies are installed separately under their own licenses. The project-maintained code, build scripts, icons, templates, examples and guides are covered by the MIT grant. Legacy FluxCAD copyright notices are retained.
-
-The source is provided as-is under the MIT License. For the supported sheet metal inputs and limitations, see [INDEPENDENT-SHEETMETAL.md](source-runtime/INDEPENDENT-SHEETMETAL.md).
-
-Questions and bug reports are welcome in GitHub Issues. Public contact: victriokook@gmail.com.
+Форк основан на открытом выпуске FullArcCAD 0.2.307 проекта [victriokook/fullarccad-downloads](https://github.com/victriokook/fullarccad-downloads). Код и собственные ресурсы проекта распространяются по лицензии MIT. Ранее выпущенные установщики относятся к исходному проекту. [Лицензия](LICENSE) · [Область действия MIT](OPEN-SOURCE.md) · [Сторонние компоненты](source-runtime/THIRD_PARTY_NOTICES.md) · [Архив сборок автора](https://github.com/victriokook/fullarccad-downloads/releases/tag/v0.2.307-native.mirror-combine.preview1)
