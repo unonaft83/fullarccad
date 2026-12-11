@@ -7,7 +7,7 @@
   <maintainer>unonaft83</maintainer>
   <author>victriokook</author>
   <license file="LICENSE">MIT</license>
-  <url type="repository" branch="codex/addon-manager">https://github.com/unonaft83/fullarccad</url>
+  <url type="repository" branch="addon-manager">https://github.com/unonaft83/fullarccad</url>
   <icon>source-runtime/icons/fullarccad.svg</icon>
   <content>
     <workbench>
