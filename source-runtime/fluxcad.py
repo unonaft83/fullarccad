@@ -402,6 +402,9 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
             dialog.deleteLater()
 
     def reveal_error(self, obj):
+        if getattr(obj,'FluxCADInternal',False):
+            obj = next((item for item in obj.InListRecursive
+                        if getattr(item,'FluxOperationPattern',False) and item.Error),obj)
         visible = feature_history.related(obj, 'InList', self.history_items)
         self.reveal_history(obj if obj.Name in self.history_items or not visible else visible[0])
         self.main.statusBar().showMessage(obj.Label + ' — ' + feature_history.error_reason(obj), 15000)
@@ -1043,10 +1046,15 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         if self.current_sketch():
             raise ValueError(tr('先にスケッチ編集を終了してください。'))
         from browser import body_owner
-        obj = body_owner(self.selection()[0])
+        selected = self.selection()[0]
+        seed = None
+        if kind=='circular':
+            import model_operation_pattern
+            if model_operation_pattern.eligible(selected):seed=selected
+        obj = body_owner(selected)
         if obj.Shape.isNull() or not obj.Shape.Solids:
             raise ValueError(tr('パターンにするボディを1つ選択してください。'))
-        self.features.start(kind,obj)
+        self.features.start(kind,obj,operation_seed=seed)
 
     def mirror(self):
         if self.current_sketch():

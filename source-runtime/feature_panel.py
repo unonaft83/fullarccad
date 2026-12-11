@@ -31,6 +31,18 @@ class FeaturePanel(FloatingPanel):
             self.rows[key] = (label,widget)
             return widget
         self.profile = row('profile',tr('プロファイル'),W.QComboBox())
+        self.operation_mode = row('operation_mode',tr('パターンの種類','Pattern Source'),W.QComboBox())
+        self.operation_mode.addItem(tr('ボディ','Bodies'),'body')
+        self.operation_mode.addItem(tr('フィーチャー','Features'),'feature')
+        self.operation_seed_picker = row('operation_seed',tr('元のフィーチャー','Seed Feature'),W.QComboBox())
+        self.operation_seed_picker.currentIndexChanged.connect(__import__('builtins')._fullarc_qt_slot(self.operation_seed_changed))
+        self.operation_target = row('operation_target',tr('対象ボディ','Target Body'),W.QComboBox())
+        self.operation_compute = row('operation_compute',tr('計算方法','Compute Mode'),W.QComboBox())
+        self.operation_compute.addItem(tr('同一','Identical'),'identical')
+        self.operation_compute.addItem(tr('調整','Adjust'),'adjust')
+        self.operation_compute.setToolTip(tr('Identical repeats the removed material. Adjust recalculates each cut against the target and its end plane.'))
+        for widget in (self.operation_mode,self.operation_seed_picker,self.operation_target,self.operation_compute):
+            widget.setSizePolicy(W.QSizePolicy.Ignored,W.QSizePolicy.Fixed)
         self.axis_mode=row('axis_mode',tr('軸の指定','Axis Type'),W.QComboBox())
         for title,key in ((tr('全体座標の軸','World Axis'),'world'),(tr('辺・円筒面・構築軸','Edge / Cylinder / Axis'),'reference'),
                           (tr('方向を数値で指定','Direction Vector'),'vector')):self.axis_mode.addItem(title,key)
@@ -127,6 +139,7 @@ class FeaturePanel(FloatingPanel):
         self.note = W.QLabel()
         self.note.setWordWrap(True);form.addRow(self.note)
         self.combos = (self.profile,self.axis,self.axis_mode,self.reverse,self.plane,self.side,
+                       self.operation_mode,self.operation_target,self.operation_compute,
                        self.distribution,self.second_direction,self.axis2,self.axis2_mode,
                        self.loft_mode,self.loft_closed,self.loft_output,self.sweep_profile,self.sweep_path,self.frame_mode,self.corner_mode)
         self.spins = (self.count,self.spacing,self.angle,*self.center,*self.vector,self.plane_offset,self.thickness,self.count2,self.spacing2,self.sweep_fraction,self.sweep_backward)
@@ -275,7 +288,7 @@ class FeaturePanel(FloatingPanel):
         if self.axis_mode.currentData()!='reference' and self.axis2.currentText()==self.axis.currentText():
             self.axis2.setCurrentText(next(axis for axis in 'XYZ' if axis!=self.axis.currentText()))
 
-    def start(self,kind,source,regions=None,index=0,existing=None,faces=None,sections=None):
+    def start(self,kind,source,regions=None,index=0,existing=None,faces=None,sections=None,operation_seed=None):
         self.cancel()
         if kind=='hole':
             self.ws.hole_panel.start(existing=existing)
@@ -286,10 +299,14 @@ class FeaturePanel(FloatingPanel):
         if kind in ('loft','sweep'):
             self.start_sections(kind,source,existing,sections or [])
             return
+        operation_edit = bool(getattr(existing,'FluxOperationPattern',False))
+        if operation_edit and not source:
+            raise ValueError(tr('Select an Extrude Cut or Hole in history.'))
         self.doc = source.Document
         self.source = source
         self.existing = existing
         self.kind = kind
+        self.operation_seed = None
         self.rows['plane'][0].setText(tr('ミラー平面'))
         self.preferred_height = 460 if kind=='linear' else 310 if kind=='mirror' else 440
         self.regions = regions
@@ -303,6 +320,15 @@ class FeaturePanel(FloatingPanel):
             self.profile.addItem(tr('領域 %d — 面積 %.2f mm²')%(i+1,region['face'].Area))
         self.profile.setCurrentIndex(index)
         values = features.settings(existing) if existing else {}
+        self.operation_mode.setCurrentIndex(self.operation_mode.findData('feature' if operation_edit or operation_seed else 'body'))
+        self.operation_mode.setEnabled(not operation_edit)
+        self.operation_compute.setCurrentIndex(self.operation_compute.findData(values.get('compute','identical')))
+        if kind=='circular' and (not existing or operation_edit):
+            self.prepare_operation_seeds(source if operation_edit else operation_seed)
+        if operation_edit:
+            values = dict(values,reference=values.get('axis_reference'),subelement=values.get('axis_subelement',''))
+            if existing.UseReference:values['axis_mode']='reference'
+            elif not isinstance(values.get('axis','Z'),str):values['axis_mode']='vector'
         axis=values.get('axis','Y' if kind=='revolve' else 'Z' if kind=='circular' else 'X')
         self.axis.setCurrentText(axis if isinstance(axis,str) else 'Z')
         self.axis_mode.model().item(self.axis_mode.findData('vector')).setEnabled(kind!='linear')
@@ -392,6 +418,7 @@ class FeaturePanel(FloatingPanel):
             'mirror':tr('元のボディを残し、別のボディを作ります。平面の位置は全体座標で指定します。'),
             'shell':tr('チェックした面を開けます。内側は外形を維持し、外側は外形が広がります。')}
         self.note.setText(notes[kind])
+        self.circular_body_note=notes['circular']
         self.circular_initial_signature=None
         if getattr(existing,'FluxCircularOmission',False):
             import model_omitted_circular_pattern as linked
@@ -400,6 +427,83 @@ class FeaturePanel(FloatingPanel):
         if kind in ('revolve','circular','mirror','linear'):
             Gui.Selection.addObserver(self);self.axis_observing=True
         self.panel.show();self.update_preview();self.position()
+
+    def operation_active(self):
+        return self.kind=='circular' and self.operation_mode.currentData()=='feature'
+
+    def prepare_operation_seeds(self,preselected):
+        import model_operation_pattern as operations
+        if self.existing:
+            seeds=[preselected]
+        else:
+            eligible=[obj for obj in self.doc.Objects if operations.eligible(obj)]
+            branch=[obj for obj in eligible if operations.on_branch(obj,self.source)]
+            seeds=branch or eligible
+        self.operation_seed_picker.clear()
+        self.operation_seed_picker.setEnabled(not self.existing)
+        if len(seeds)!=1:
+            self.operation_seed_picker.addItem(tr('元のフィーチャーを選択','Select the seed feature'),None)
+        self.add_operation_choices(self.operation_seed_picker,seeds)
+        if preselected and preselected in seeds:
+            self.operation_seed_picker.setCurrentIndex(self.operation_seed_picker.findData(preselected.Name))
+        self.load_operation_targets()
+
+    def add_operation_choices(self,widget,objects):
+        for obj in objects:
+            title=obj.Label if sum(other.Label==obj.Label for other in objects)==1 else f'{obj.Label} ({obj.Name})'
+            widget.addItem(title,obj.Name)
+
+    def load_operation_targets(self):
+        import model_operation_pattern as operations
+        name=self.operation_seed_picker.currentData()
+        self.operation_seed=self.doc.getObject(name) if name else None
+        self.operation_seed_signature=self.operation_signature(self.operation_seed) if self.operation_seed else None
+        if self.existing:
+            target=self.existing.FluxBodySource
+            candidates=[target] if target else []
+        else:
+            candidates=operations.targets(self.operation_seed)
+        self.operation_target.clear()
+        self.operation_target.setEnabled(not self.existing)
+        self.operation_targets={target.Name:(target,self.operation_signature(target)) for target in candidates}
+        if len(candidates)!=1:
+            self.operation_target.addItem(tr('対象ボディを選択','Select the target body'),None)
+        self.add_operation_choices(self.operation_target,candidates)
+
+    def operation_seed_changed(self,*args):
+        if self.active and self.operation_active():
+            self.clear_preview()
+            self.load_operation_targets()
+            self.schedule()
+
+    def operation_signature(self,obj):
+        return obj.Shape.hashCode(),str(obj.getGlobalPlacement())
+
+    def operation_target_object(self):
+        if not self.operation_seed:
+            raise ValueError(tr('元のフィーチャーを選択してください。','Select the seed feature for the operation pattern.'))
+        if self.operation_seed.Document!=self.doc or self.operation_signature(self.operation_seed)!=self.operation_seed_signature:
+            raise ValueError(tr('元の形状が変更されました。キャンセルして選び直してください。'))
+        if not self.operation_targets:
+            raise ValueError(tr('このフィーチャーの対象ボディがありません。','No eligible target body for this feature.'))
+        entry = self.operation_targets.get(self.operation_target.currentData())
+        if entry is None:
+            raise ValueError(tr('対象ボディを指定してください。','Select a target body for the operation pattern.'))
+        target,signature=entry
+        if target.Document!=self.doc or self.operation_signature(target)!=signature:
+            raise ValueError(tr('対象ボディが変更されました。パネルを開き直してください。','The target body changed. Cancel and reopen the panel.'))
+        if not self.existing:
+            import model_operation_pattern
+            if target not in model_operation_pattern.targets(self.operation_seed):
+                raise ValueError(tr('対象ボディが変更されました。パネルを開き直してください。','The target body changed. Cancel and reopen the panel.'))
+        return target
+
+    def operation_options(self,values):
+        return dict(axis=values['axis'],center=values['center'],reverse=values['reverse'],
+                    count=values['count'],angle=values['angle'],
+                    suppressed_instances=values.get('suppressed_instances',()),
+                    axis_reference=values.get('reference'),axis_subelement=values.get('subelement',''),
+                    compute=self.operation_compute.currentData())
 
     def start_plane(self,doc,existing=None):
         self.cancel();self.doc=doc;self.source=None;self.existing=existing;self.kind='plane'
@@ -586,6 +690,15 @@ class FeaturePanel(FloatingPanel):
             self.cancel();return
         self.clear_preview();self.valid=False;self.accept_button.setEnabled(False)
         try:
+            operation=self.operation_active()
+            target=None
+            if self.kind=='circular':
+                for key in ('operation_mode','operation_seed','operation_target','operation_compute'):
+                    visible=(not self.existing or operation) if key=='operation_mode' else operation
+                    for widget in self.rows[key]:widget.setVisible(visible)
+                self.note.setText(tr('選択した加工を対象ボディに繰り返します。個数には元の位置を含みます。',
+                                     'Pattern the selected operation on the target body. Quantity includes the original position.')
+                                  if operation else self.circular_body_note)
             if self.kind=='circular' and getattr(self.existing,'FluxCircularOmission',False):
                 import model_omitted_circular_pattern as linked
                 if linked.input_signature(self.existing)!=self.circular_initial_signature:raise ValueError(tr('参照または設定が変更されました。キャンセルして開き直してください。','Inputs or settings changed. Cancel and reopen the panel.'))
@@ -611,7 +724,8 @@ class FeaturePanel(FloatingPanel):
                 if self.axis_picking:
                     if self.existing:
                         self.hidden.append((self.existing,bool(self.existing.Visibility)));self.existing.Visibility=False
-                    source=getattr(self.existing,'FluxBodySource',None) or self.source
+                    selected_target=self.operation_targets.get(self.operation_target.currentData()) if operation else None
+                    source=(selected_target[0] if selected_target else None) or getattr(self.existing,'FluxBodySource',None) or self.source
                     self.hidden.append((source,bool(source.Visibility)));source.Visibility=True
                     self.status.setStyleSheet('color:#245b73;')
                     self.status.setText(tr('直線の辺・円筒の側面・構築軸をクリックしてください。ブラウザーからも構築軸を選べます。',
@@ -620,7 +734,7 @@ class FeaturePanel(FloatingPanel):
             if self.kind not in ('loft','sweep','plane') and (self.source.Shape.hashCode(),str(self.source.getGlobalPlacement()))!=self.signature:
                 raise ValueError(tr('元の形状が変更されました。キャンセルして選び直してください。'))
             values = self.parameters()
-            if self.kind=="circular" and self.existing and values.get("suppressed_instances") and not getattr(self.existing,"FluxCircularOmission",False):raise ValueError("Create a new omitted circular pattern;legacy array cannot change representation")
+            if self.kind=="circular" and self.existing and not operation and values.get("suppressed_instances") and not getattr(self.existing,"FluxCircularOmission",False):raise ValueError("Create a new omitted circular pattern;legacy array cannot change representation")
             if self.kind=='linear':
                 if values.get('reference_mode') and self.existing and not getattr(self.existing,'FluxReferencePattern',False):raise ValueError('Create a new reference-direction pattern;existing native array cannot convert')
                 if getattr(self.existing,'FluxReferencePattern',False) and not values.get('reference_mode'):raise ValueError('Reference pattern requires a straight edge;create a new world-axis array')
@@ -659,6 +773,10 @@ class FeaturePanel(FloatingPanel):
             elif self.kind=='revolve':
                 face = model.world_shape(self.source).Faces[0] if self.existing else features.profile_face(self.source,self.regions[self.profile.currentIndex()])
                 result = features.revolve_shape(face,**values)
+            elif operation:
+                import model_operation_pattern
+                target=self.operation_target_object()
+                result=model_operation_pattern.shape(self.operation_seed,target,**self.operation_options(values))
             else:
                 result = features.pattern_shape(self.source,self.kind,**values)
             if self.kind=='sweep' and getattr(self.existing,'FluxPartialSweep',False):result.Placement=self.existing.getGlobalPlacement().multiply(result.Placement)
@@ -670,13 +788,14 @@ class FeaturePanel(FloatingPanel):
             if self.kind in ('revolve','circular'):self.axis_marker(values,result)
             if self.kind=='mirror':self.mirror_marker(values,result)
             hidden = self.existing or (self.source if self.kind not in ('revolve','mirror','loft','sweep') else None)
-            if hidden:
-                self.hidden.append((hidden,bool(hidden.Visibility)));hidden.Visibility=False
+            for obj in ((self.existing,target) if operation else (hidden,)):
+                if obj:
+                    self.hidden.append((obj,bool(obj.Visibility)));obj.Visibility=False
             self.valid=True;self.accept_button.setEnabled(True)
             self.status.setStyleSheet('color:#245b73;')
             self.status.setText(tr('プレビュー：%d面／面積 %.3f mm²','Preview:%d faces / area %.3f mm²')%(len(result.Faces),result.Area) if self.kind=='loft' and values.get('surface') else (tr('構築平面のプレビュー') if self.kind=='plane' else tr('プレビュー：%d個の立体／体積 %.3f mm³')%(len(result.Solids),result.Volume)))
         except Exception as error:
-            self.clear_preview();self.status.setStyleSheet('color:#ac3830;');self.status.setText(str(error))
+            self.clear_preview();self.status.setStyleSheet('color:#ac3830;');self.status.setText(tr(str(error)))
 
     def mirror_marker(self,values,result):
         origin,normal=model_mirror.frame(**values)
@@ -728,6 +847,10 @@ class FeaturePanel(FloatingPanel):
                 result = features.create_shell(self.doc,self.source,existing=self.existing,**self.parameters())
             elif self.kind=='revolve':
                 result = features.create_revolution(self.doc,self.source,index=self.profile.currentIndex(),existing=self.existing,**self.parameters())
+            elif self.operation_active():
+                import model_operation_pattern
+                result=model_operation_pattern.create(self.doc,self.operation_seed,self.operation_target_object(),
+                                                      existing=self.existing,**self.operation_options(self.parameters()))
             else:
                 result = features.create_pattern(self.doc,self.source,self.kind,existing=self.existing,**self.parameters())
         except Exception as error:
