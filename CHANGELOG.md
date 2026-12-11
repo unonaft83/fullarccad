@@ -2,15 +2,49 @@
 
 ## 0.2.311 · 2026-12-11
 
-В истории выберите **Вырез** или **Отверстие**, затем **Создать → Круговой массив**. Режим **Идентично** копирует снятый материал. **Пересчитывать на месте** учитывает толщину тела и выбранную плоскость окончания. Двойной щелчок по массиву открывает его параметры. [Контрольный фланец и сценарий проверки](https://github.com/unonaft83/fullarccad/tree/main/docs/benchmarks/flange/operation-pattern)
+### Установка
 
-Select an **Extrude Cut** or **Hole** in history, then choose **Create → Circular Pattern**. **Identical** repeats the removed material. **Adjust** evaluates each instance against the target body and the referenced end plane. Double-click the pattern to edit its parameters. [Addon Manager branch](https://github.com/unonaft83/fullarccad/tree/codex/addon-manager)
+Для установки версии **0.2.311** распакуйте [ZIP верстака](https://github.com/unonaft83/fullarccad/releases/download/v0.2.311/FullArcCAD-0.2.311-FreeCAD-workbench.zip). В FreeCAD 26.3 откройте **Install-FullArcCAD.FCMacro**, подтвердите путь, перезапустите FreeCAD и выберите **FullArcCAD**. [SHA-256](https://github.com/unonaft83/fullarccad/releases/download/v0.2.311/SHA256SUMS.txt) · [Обновление и откат](https://github.com/unonaft83/fullarccad/blob/v0.2.311/packaging/INSTALL.md)
+
+Для установки текущей версии через **Addon Manager** добавьте пользовательский репозиторий `https://github.com/unonaft83/fullarccad` и укажите ветку `addon-manager`.
+
+### Журнал изменений
+
+- Круговой массив теперь принимает **вырез** или **отверстие** из истории. Выберите операцию и откройте **Создать → Круговой массив**. Двойной щелчок по массиву снова открывает его параметры.
+- **Идентично** повторяет снятый материал. **Пересчитывать на месте** учитывает местную толщину и выбранную конечную плоскость. При выборе раннего выреза можно сохранить последующую обработку. [Пример на фланце](https://github.com/unonaft83/fullarccad/tree/v0.2.311/docs/benchmarks/flange/operation-pattern)
+
+### Installation
+
+To install **0.2.311**, extract the [workbench ZIP](https://github.com/unonaft83/fullarccad/releases/download/v0.2.311/FullArcCAD-0.2.311-FreeCAD-workbench.zip). Open **Install-FullArcCAD.FCMacro** in FreeCAD 26.3, confirm the destination, restart FreeCAD and select **FullArcCAD**. [SHA-256](https://github.com/unonaft83/fullarccad/releases/download/v0.2.311/SHA256SUMS.txt) · [Upgrade and rollback](https://github.com/unonaft83/fullarccad/blob/v0.2.311/packaging/INSTALL.md)
+
+To install the current version through **Addon Manager**, add `https://github.com/unonaft83/fullarccad` as a custom repository and select the `addon-manager` branch.
+
+### Changelog
+
+- Select an **Extrude Cut** or **Hole** in history, then choose **Create → Circular Pattern**. Double-click the resulting pattern to edit it.
+- **Identical** repeats the removed material. **Adjust** evaluates each cut against the local thickness and referenced end plane. Selecting an earlier cut can preserve later features. [Flange example](https://github.com/unonaft83/fullarccad/tree/v0.2.311/docs/benchmarks/flange/operation-pattern)
 
 ## 0.2.310 · 2026-12-11
 
+### Установка
+
+Для установки версии **0.2.310** распакуйте [ZIP верстака](https://github.com/unonaft83/fullarccad/releases/download/v0.2.310/FullArcCAD-0.2.310-FreeCAD-workbench.zip). В FreeCAD 26.3 откройте **Install-FullArcCAD.FCMacro**, подтвердите путь, перезапустите FreeCAD и выберите **FullArcCAD**. [SHA-256](https://github.com/unonaft83/fullarccad/releases/download/v0.2.310/SHA256SUMS.txt) · [Обновление и откат](https://github.com/unonaft83/fullarccad/blob/v0.2.310/packaging/INSTALL.md)
+
+Для установки текущей версии через **Addon Manager** добавьте пользовательский репозиторий `https://github.com/unonaft83/fullarccad` и укажите ветку `addon-manager`.
+
+### Журнал изменений
+
 История показывает связи операций и первую ошибку пересчёта. Просмотр контура по шагам сохраняет видимость модели. Основные инструменты переведены на русский, поиск понимает названия команд на русском и английском. Лента сохраняет закрепления. Вырез показывает удаляемый материал, направление и конечный контур. Локальная панель проектов открывает резервные версии отдельными копиями.
 
-Navigate feature dependencies, inspect a read-only feature outline and locate recompute errors. Pin commands to the responsive ribbon, preview removed material during a cut and open a backup as a separate file from the local Projects panel. Core modeling commands include Russian translations and bilingual search. [Addon Manager branch](https://github.com/unonaft83/fullarccad/tree/codex/addon-manager) · [Flange benchmark](https://github.com/unonaft83/fullarccad/tree/main/docs/benchmarks/flange)
+### Installation
+
+To install **0.2.310**, extract the [workbench ZIP](https://github.com/unonaft83/fullarccad/releases/download/v0.2.310/FullArcCAD-0.2.310-FreeCAD-workbench.zip). Open **Install-FullArcCAD.FCMacro** in FreeCAD 26.3, confirm the destination, restart FreeCAD and select **FullArcCAD**. [SHA-256](https://github.com/unonaft83/fullarccad/releases/download/v0.2.310/SHA256SUMS.txt) · [Upgrade and rollback](https://github.com/unonaft83/fullarccad/blob/v0.2.310/packaging/INSTALL.md)
+
+To install the current version through **Addon Manager**, add `https://github.com/unonaft83/fullarccad` as a custom repository and select the `addon-manager` branch.
+
+### Changelog
+
+Navigate feature dependencies, inspect a read-only feature outline and locate recompute errors. Pin commands to the responsive ribbon, preview removed material during a cut and open a backup as a separate file from the local Projects panel. Core modeling commands include Russian translations and bilingual search. [Addon Manager branch](https://github.com/unonaft83/fullarccad/tree/addon-manager) · [Flange benchmark](https://github.com/unonaft83/fullarccad/tree/v0.2.310/docs/benchmarks/flange)
 
 ## 0.2.309 · 2026-12-06
 

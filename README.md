@@ -12,7 +12,7 @@ FullArcCAD добавляет в FreeCAD рабочее пространство
 
 ## Запуск из FreeCAD
 
-В **Addon Manager** добавьте пользовательский репозиторий `https://github.com/unonaft83/fullarccad` и укажите ветку `codex/addon-manager`. Установите FullArcCAD и перезапустите FreeCAD. Эта ветка содержит только установленный верстак и его ресурсы. [Ветка для Addon Manager](https://github.com/unonaft83/fullarccad/tree/codex/addon-manager)
+В **Addon Manager** добавьте пользовательский репозиторий `https://github.com/unonaft83/fullarccad` и укажите ветку `addon-manager`. Установите FullArcCAD и перезапустите FreeCAD. Эта ветка содержит только установленный верстак и его ресурсы. [Ветка для Addon Manager](https://github.com/unonaft83/fullarccad/tree/addon-manager)
 
 Распакуйте весь ZIP из Releases. В FreeCAD 26.3 откройте **Install-FullArcCAD.FCMacro** через **Файл → Открыть**, подтвердите путь и перезапустите FreeCAD. Для всех трёх платформ используется один пакет с примерами моделей.
 

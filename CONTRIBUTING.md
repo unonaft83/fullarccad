@@ -18,7 +18,7 @@ The runner installs the add-on in a temporary profile. It checks workbench regis
 
 ## Publish a workbench release
 
-To prepare the `codex/addon-manager` branch, run `python packaging/export_addon.py work/addon-package` with a new destination directory. The export includes tracked runtime files from the working tree. Stage new modules first. Pass `--addon work/addon-package` to the GUI runner to exercise the native Addon Manager installer. Publish the contents of that directory at the root of the distribution branch.
+To prepare the `addon-manager` branch, run `python packaging/export_addon.py work/addon-package` with a new destination directory. The export includes tracked runtime files from the working tree. Stage new modules first. Pass `--addon work/addon-package` to the GUI runner to exercise the native Addon Manager installer. Publish the contents of that directory at the root of the distribution branch.
 
 Set the new version in `package.xml` and add a matching dated section to `CHANGELOG.md`. Use version-specific links for downloads. Build with `python packaging/build_release.py`, then pass `--release releases/FullArcCAD-<version>-FreeCAD-workbench.zip` to the GUI smoke test above. This runs the install macro twice in a temporary profile, checks protection of the existing installation and restarts FreeCAD for the modeling checks.
 

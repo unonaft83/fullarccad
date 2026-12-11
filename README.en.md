@@ -12,7 +12,7 @@ FullArcCAD adds a Fusion 360–style ribbon workspace to FreeCAD. Sketch a profi
 
 ## Open from FreeCAD
 
-In **Addon Manager**, add `https://github.com/unonaft83/fullarccad` as a custom repository and enter `codex/addon-manager` as the branch. Install FullArcCAD and restart FreeCAD. This branch contains the installable workbench and its resources. [Addon Manager branch](https://github.com/unonaft83/fullarccad/tree/codex/addon-manager)
+In **Addon Manager**, add `https://github.com/unonaft83/fullarccad` as a custom repository and enter `addon-manager` as the branch. Install FullArcCAD and restart FreeCAD. This branch contains the installable workbench and its resources. [Addon Manager branch](https://github.com/unonaft83/fullarccad/tree/addon-manager)
 
 Extract the entire ZIP from Releases. In FreeCAD 26.3, open **Install-FullArcCAD.FCMacro** via **File → Open**, confirm the destination and restart FreeCAD. All three platforms use the same package, including the example models.
 
