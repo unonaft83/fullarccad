@@ -10,6 +10,7 @@ PREFERENCES='User parameter:BaseApp/Preferences/FluxCAD'
 LANGUAGES = {
     'ja': {'label': '日本語', 'freecad': 'Japanese'},
     'en': {'label': 'English', 'freecad': 'English'},
+    'ru': {'label': 'Русский', 'freecad': 'Russian'},
     'de': {'label': 'Deutsch', 'freecad': 'German'},
     'zh-TW': {'label': '繁體中文（台灣）', 'freecad': 'Chinese (Traditional)'},
     'es': {'label': 'Español', 'freecad': 'Spanish'},
@@ -19,8 +20,25 @@ LANGUAGES = {
     'it': {'label': 'Italiano', 'freecad': 'Italian'},
     'pt-BR': {'label': 'Português (Brasil)', 'freecad': 'Portuguese (Brazilian)'},
 }
-_language=App.ParamGet(PREFERENCES).GetString('Language','en')
-if _language not in LANGUAGES:_language='en'
+def pending_language():
+    code = App.ParamGet(PREFERENCES).GetString('Language', 'auto')
+    return code if code in LANGUAGES else 'auto'
+
+
+def effective_language():
+    code = pending_language()
+    if code != 'auto':
+        return code
+    import FreeCADGui as Gui
+    locale = Gui.getLocale().replace('_', '-').lower()
+    for key, info in LANGUAGES.items():
+        if locale in (key.lower(), info['freecad'].lower()):
+            return key
+    base = locale.split('-')[0]
+    return {'zh': 'zh-CN', 'pt': 'pt-BR'}.get(base, base if base in LANGUAGES else 'en')
+
+
+_language = effective_language()
 # The catalog filenames follow locale codes, e.g. pt-BR -> translations_pt_br.
 _catalog = {}
 if _language not in ('ja', 'en'):
@@ -29,7 +47,7 @@ if _language not in ('ja', 'en'):
 
 
 def available_languages():
-    return tuple((code, info['label']) for code, info in LANGUAGES.items())
+    return (('auto', tr('Follow FreeCAD')),)+tuple((code, info['label']) for code, info in LANGUAGES.items())
 
 
 def language():
@@ -41,18 +59,17 @@ def tr(source, english=None):
     if _language == 'ja':return display(source)
     fallback = english if english is not None else EN.get(source, source)
     if _language == 'en':return display(fallback)
-    return display(_catalog.get(source, fallback))
+    return display(_catalog.get(source, _catalog.get(fallback, fallback)))
 
 
-def pending_language():
-    result=App.ParamGet(PREFERENCES).GetString('Language',_language)
-    return result if result in LANGUAGES else _language
+def command_aliases(key, label):
+    from translations_ru import RU
+    english = key.replace('_', ' ')
+    equivalents = [en for en, ru in RU.items() if ru == label]
+    return ' '.join((english, RU.get(label, ''), *equivalents))
 
 
 def save_language(code):
-    if code not in LANGUAGES:raise ValueError('Unsupported language: '+str(code))
+    if code != 'auto' and code not in LANGUAGES:raise ValueError('Unsupported language: '+str(code))
     App.ParamGet(PREFERENCES).SetString('Language',code)
-    # FreeCAD reads this preference on its next launch, including its native
-    # Sketcher tasks. Never rebuild the workspace while a document is edited.
-    App.ParamGet('User parameter:BaseApp/Preferences/General').SetString('Language',LANGUAGES[code]['freecad'])
     App.saveParameter()

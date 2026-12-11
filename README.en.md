@@ -12,6 +12,8 @@ FullArcCAD adds a Fusion 360–style ribbon workspace to FreeCAD. Sketch a profi
 
 ## Open from FreeCAD
 
+In **Addon Manager**, add `https://github.com/unonaft83/fullarccad` as a custom repository and enter `codex/addon-manager` as the branch. Install FullArcCAD and restart FreeCAD. This branch contains the installable workbench and its resources. [Addon Manager branch](https://github.com/unonaft83/fullarccad/tree/codex/addon-manager)
+
 Extract the entire ZIP from Releases. In FreeCAD 26.3, open **Install-FullArcCAD.FCMacro** via **File → Open**, confirm the destination and restart FreeCAD. All three platforms use the same package, including the example models.
 
 Once installed, choose **FullArcCAD** in FreeCAD’s workbench selector. Your current document stays open. Choose **Back to FreeCAD** to return to your previous workbench.
@@ -22,7 +24,16 @@ Once installed, choose **FullArcCAD** in FreeCAD’s workbench selector. Your cu
 
 Click **Modify** below the icons to open the full group menu. Available keys appear beside their commands, such as **F** for Fillet. Use **Search** (or press **S** in the 3D view) to find commands by name or group. Narrow windows show fewer shortcut icons. Groups that no longer fit are available under **More**.
 
-A fresh FullArcCAD profile starts in English. Existing language choices are preserved. To change the language, open **Settings → Language**. For a one-off launch from an extracted folder, run the [source macro](source-runtime/FullArcCAD.FCMacro).
+FullArcCAD follows the FreeCAD language by default. Choose a workbench language in **Settings → Language**, then reopen the workbench. Core modeling commands support Russian with English fallback. For a one-off launch from an extracted folder, run the [source macro](source-runtime/FullArcCAD.FCMacro).
+
+## Everyday workflows
+
+- Right-click a sketch in the browser and choose a **Dependent operation** to reveal it in history. Right-click a history entry to inspect read-only outlines of its inputs and result. Use **⚠** to locate the first recompute error.
+- Right-click a command in a group menu and choose **Pin to ribbon**. Wide windows show labels alongside icons and pins persist across restarts.
+- **Cut** previews the retained target in blue and removed material in orange. An arrow indicates direction and a teal outline marks the end.
+- Open **File → Projects** to browse a local folder, pin FCStd documents or restore a backup as a separate copy.
+
+The flange benchmark covers an early dimension change and STEP/STL exchange. [Models and Fusion comparison](docs/benchmarks/flange/README.md)
 
 ## Try the enclosure on the cover
 

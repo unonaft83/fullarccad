@@ -178,13 +178,19 @@ class ExtentPanel(FloatingPanel):
                 return
             faces=extents.stored_faces(self.existing) if self.existing else extents.profile_faces(self.sketch,self.regions,values.pop('indices'))
             values.pop('indices',None)
-            result=extents.preview(faces,self.sketch,**values)
-            if self.existing:result.Placement=self.existing.Placement.multiply(result.Placement)
-            self.show_shape(result,values['operation'])
+            tool,result=extents.preview_shapes(faces,self.sketch,**values)
+            placement=self.existing.Placement if self.existing else None
+            detail=''
+            if values['operation']=='cut':
+                normal=self.sketch.getGlobalPlacement().Rotation.multVec(App.Vector(0,0,1))
+                detail='\n'+self.show_cut_preview(result,tool,values,faces[0].CenterOfMass,normal,placement)
+            else:
+                if placement is not None:result.Placement=placement.multiply(result.Placement)
+                self.show_shape(result,values['operation'])
             hidden=self.existing or (values['target'] if values['operation']!='new' else None)
             if hidden:self.hidden.append((hidden,bool(hidden.Visibility)));hidden.Visibility=False
             self.valid=True;self.accept_button.setEnabled(True);self.status.setStyleSheet('color:#245b73;')
-            self.status.setText(tr('結果の体積：%.3f mm³\n%s のプレビュー','Result volume: %.3f mm³\n%s preview')%(result.Volume,self.operation.currentText()))
+            self.status.setText(tr('結果の体積：%.3f mm³\n%s のプレビュー','Result volume: %.3f mm³\n%s preview')%(result.Volume,self.operation.currentText())+detail)
         except Exception as error:
             self.clear_preview();self.status.setStyleSheet('color:#ac3830;');self.status.setText(str(error))
         finally:

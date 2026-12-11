@@ -449,6 +449,12 @@ QTreeWidget::item:selected {background:#d1eee8;color:#12584d;}
                 if same_doc:
                     self.tree.verticalScrollBar().setValue(scroll)
             selected = {body_owner(obj).Name for obj in Gui.Selection.getSelection() if obj.Document==doc}
+            if selected != getattr(self, 'last_selection', None):
+                self.last_selection = selected
+                if len(selected) == 1:
+                    focus = self.items.get(next(iter(selected)))
+                    if focus:
+                        self.tree.scrollToItem(focus)
             for name,item in self.items.items():
                 obj = doc.getObject(name)
                 visible = bool(obj.Visibility)
@@ -675,6 +681,11 @@ QTreeWidget::item:selected {background:#d1eee8;color:#12584d;}
         if not obj or self.ws.current_sketch():
             return
         menu = W.QMenu(self.tree)
+        if obj.Name in self.ws.history_items:
+            menu.addAction(tr('Show in history'), lambda: self.ws.reveal_history(obj))
+            import feature_history
+            feature_history.links(menu, self.ws, obj)
+            feature_history.shared_faces(menu, self.ws, obj)
         if getattr(getattr(obj,'Asset',None),'IsGltfAsset',False):
             gltf_action=menu.addAction(tr('glTF 表示設定（材質・アニメーション）…'))
             gltf_action.triggered[bool].connect(__import__('builtins')._fullarc_qt_slot(lambda:self.ws.safe(__import__('builtins')._fullarc_qt_slot(lambda:__import__('gltf_controls').show(obj.Asset),(0, 0, False, False))),(0, 0, False, False)))

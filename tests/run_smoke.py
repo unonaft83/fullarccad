@@ -11,7 +11,9 @@ from zipfile import ZipFile
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("freecad", help="Path to the FreeCAD GUI executable")
-    parser.add_argument("--release", type=Path, help="Install and test an extracted release ZIP")
+    package = parser.add_mutually_exclusive_group()
+    package.add_argument("--release", type=Path, help="Install and test an extracted release ZIP")
+    package.add_argument("--addon", help="Install a directory or repository URL using Addon Manager")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="fullarccad-test-") as directory:
@@ -20,7 +22,7 @@ def main():
         if args.release:
             with ZipFile(args.release) as bundle:
                 bundle.extractall(profile / "download")
-        else:
+        elif not args.addon:
             addon.mkdir(parents=True)
             for name in ("InitGui.py", "fullarccad_workbench.py", "package.xml", "LICENSE"):
                 shutil.copy2(root / name, addon / name)
@@ -29,6 +31,8 @@ def main():
         env = dict(os.environ, FREECAD_USER_HOME=directory,
                    FREECAD_USER_DATA=directory, FREECAD_USER_TEMP=directory,
                    FULLARCCAD_TEST_DIR=directory)
+        if args.addon:
+            env['FULLARCCAD_TEST_ADDON'] = args.addon if '://' in args.addon else str(Path(args.addon).resolve())
         config = profile / "user.cfg"
         config.write_text("""<FCParameters><FCParamGroup Name="Root">
 <FCParamGroup Name="BaseApp"><FCParamGroup Name="Preferences">
@@ -39,20 +43,22 @@ def main():
                    "--log-file", str(log),
                    str(root / "tests" / "workspace_smoke.FCMacro")]
         try:
-            if args.release:
-                setup = root / "tests" / "install_smoke.FCMacro"
+            if args.release or args.addon:
+                setup = root / "tests" / ("addon_install.FCMacro" if args.addon else "install_smoke.FCMacro")
                 subprocess.run(command[:-1] + [str(setup)], env=env, timeout=90, check=True)
                 if not (profile / "install-ok").exists():
-                    raise RuntimeError("Release installer check failed")
-            process = subprocess.run(command, env=env, timeout=150)
-            report = profile / "result.txt"
-            result = report.read_text(encoding="utf-8") if report.exists() else "Missing test result"
-            if process.returncode or not result.startswith("PASS "):
-                raise RuntimeError(f"FreeCAD exited with {process.returncode}\n{result}")
-            messages = log.read_text(encoding="utf-8", errors="replace")
-            if "Traceback (most recent call last)" in messages or "Failed to disconnect" in messages:
-                raise RuntimeError("FreeCAD reported a Python callback error")
-            print(result)
+                    raise RuntimeError("Installer check failed")
+            for name in ("workspace_smoke.FCMacro", "cut_preview_smoke.FCMacro"):
+                report = profile / "result.txt"
+                report.unlink(missing_ok=True)
+                process = subprocess.run(command[:-1] + [str(root / "tests" / name)], env=env, timeout=150)
+                result = report.read_text(encoding="utf-8") if report.exists() else "Missing test result"
+                if process.returncode or not result.startswith("PASS "):
+                    raise RuntimeError(f"FreeCAD exited with {process.returncode}\n{result}")
+                messages = log.read_text(encoding="utf-8", errors="replace")
+                if "Traceback (most recent call last)" in messages or "Failed to disconnect" in messages:
+                    raise RuntimeError("FreeCAD reported a Python callback error")
+                print(result)
         except (RuntimeError, subprocess.TimeoutExpired):
             if log.exists():
                 print(log.read_text(encoding="utf-8", errors="replace")[-4000:])

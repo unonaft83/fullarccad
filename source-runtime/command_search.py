@@ -38,7 +38,8 @@ QListWidget::item:selected {background:#d9ebf6;color:#173844;}
             if key=='search' or not action.isEnabled():continue
             if sketch and key in self.ws.solid_action_keys:continue
             label=action.text();path=action.property('FluxMenuPath') or ''
-            if query and query not in (label+' '+path).casefold():continue
+            aliases = action.property('FluxSearchAliases') or ''
+            if query and query not in (label+' '+path+' '+aliases).casefold():continue
             item=W.QListWidgetItem(action.icon(),label+('    '+path if path else ''),self.results)
             item.setData(QtCore.Qt.UserRole,key)
         has_results = self.results.count() > 0

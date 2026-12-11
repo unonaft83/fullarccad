@@ -1,5 +1,11 @@
 # История выпусков · Changelog
 
+## 0.2.310 · 2026-12-11
+
+История показывает связи операций и первую ошибку пересчёта. Просмотр контура по шагам сохраняет видимость модели. Основные инструменты переведены на русский, поиск понимает названия команд на русском и английском. Лента сохраняет закрепления. Вырез показывает удаляемый материал, направление и конечный контур. Локальная панель проектов открывает резервные версии отдельными копиями.
+
+Navigate feature dependencies, inspect a read-only feature outline and locate recompute errors. Pin commands to the responsive ribbon, preview removed material during a cut and open a backup as a separate file from the local Projects panel. Core modeling commands include Russian translations and bilingual search. [Addon Manager branch](https://github.com/unonaft83/fullarccad/tree/codex/addon-manager) · [Flange benchmark](https://github.com/unonaft83/fullarccad/tree/main/docs/benchmarks/flange)
+
 ## 0.2.309 · 2026-12-06
 
 ### Установка

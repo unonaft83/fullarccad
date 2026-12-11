@@ -1,0 +1,36 @@
+"""Install the production branch with FreeCAD's own Addon Manager in a test profile."""
+import os
+from pathlib import Path
+import sys
+import traceback
+import FreeCAD as App
+from PySide import QtCore
+
+
+def install():
+    profile = Path(os.environ['FULLARCCAD_TEST_DIR']).resolve()
+    try:
+        assert Path(App.ConfigGet('UserParameter')).resolve() == profile / 'user.cfg'
+        sys.path.insert(0, str(Path(App.getResourceDir()) / 'Mod/AddonManager'))
+        from Addon import Addon
+        from addonmanager_installer import AddonInstaller
+        from addonmanager_installation_manifest import InstallationManifest
+        url = os.environ['FULLARCCAD_TEST_ADDON']
+        addon = Addon('FullArcCAD', url, branch='codex/addon-manager')
+        installer = AddonInstaller(addon)
+        assert Path(installer.installation_path).resolve().is_relative_to(profile)
+        assert Path(installer.macro_installation_path).resolve().is_relative_to(profile)
+        assert installer.run()
+        installed = Path(installer.installation_path) / addon.name
+        assert (installed / 'source-runtime/workbench_entry.py').is_file()
+        assert not list(installed.rglob('*.FCMacro'))
+        assert not list(Path(installer.macro_installation_path).glob('*.FCMacro'))
+        assert InstallationManifest().contains(addon.name)
+        (profile / 'install-ok').touch()
+    except Exception:
+        App.Console.PrintError(traceback.format_exc())
+    finally:
+        QtCore.QCoreApplication.quit()
+
+
+QtCore.QTimer.singleShot(0, install)

@@ -14,29 +14,34 @@ from PySide import QtCore, QtWidgets as W
 def check_ribbon(workspace):
     window = workspace.main
     window.showNormal()
-    for width in (1280, 900, 640, 480):
+    for width in (1600, 1280, 900, 640, 480):
         window.resize(width, 720)
         for key in ("solid", "manage"):
             workspace.ribbon_tabs.setCurrentIndex(workspace.tab_indices[key])
             Gui.updateGui()
             page = workspace.ribbon_stack.currentWidget()
-            for frame, label, icons, _ in page.groups:
+            for frame, label, icons, featured, _, _ in page.groups:
                 if frame.isVisible():
                     assert label.width() >= label.sizeHint().width(), (width, label.text())
                     assert frame.rect().contains(label.geometry()), (width, label.text())
                     assert page.rect().contains(frame.geometry()), (width, label.text(), frame.geometry())
-                    visible = [b for b in icons if b.isVisible()]
+                    visible = sorted((b for b in icons.values() if b.isVisible()), key=lambda b: b.x())
                     assert all(frame.rect().contains(b.geometry()) for b in visible)
                     assert all(a.geometry().right() < b.x() for a, b in zip(visible, visible[1:]))
                 else:
                     assert label.menu().menuAction() in page.more.menu().actions()
-                for icon in icons:
+                for icon in icons.values():
                     if icon.isVisible():
                         assert not icon.icon().pixmap(24, 24).isNull(), icon.accessibleName()
-            if key == "solid" and width == 1280:
+            if key == "solid" and width in (1600, 1280):
                 assert not page.more.isVisible() and all(
-                    icon.isVisible() for _, _, icons, _ in page.groups for icon in icons
+                    icons[command].isVisible() for _, _, icons, featured, _, _ in page.groups
+                    for command in featured
                 )
+                assert any(icon.isVisible() and icon.toolButtonStyle() == QtCore.Qt.ToolButtonTextBesideIcon
+                           for _, _, icons, _, _, _ in page.groups for icon in icons.values())
+            if key == "solid" and width in (640, 480):
+                assert page.more.isVisible() and page.more.menu().actions()
     workspace.ribbon_tabs.setCurrentIndex(workspace.tab_indices["solid"])
     workspace.ribbon_actions["search"].trigger()
     assert workspace.search_dialog.isVisible()
@@ -50,6 +55,7 @@ def check_ribbon(workspace):
 
 
 def check_workspace(profile):
+    App.ParamGet('User parameter:BaseApp/Preferences/FluxCAD').SetString('Language', 'en')
     previous = Gui.activeWorkbench().name()
     assert "FullArcCADWorkbench" in Gui.listWorkbenches()
     Gui.activateWorkbench("FullArcCADWorkbench")
@@ -67,16 +73,42 @@ def check_workspace(profile):
     assert workspace.toolbar.isVisible() and workspace.timer.isActive()
     check_ribbon(workspace)
     assert i18n.language() == "en"
+    assert i18n.tr('展開') == 'Unfold'
     assert "translations_de" not in sys.modules
     doc = App.newDocument("ExtrusionTest")
     sketch = model.rectangle(doc, 20, 10)
     pad = model.extrude(doc, sketch, 5)
     assert pad.Shape.isValid() and math.isclose(pad.Shape.Volume, 1000)
+    import feature_history
+    workspace.refresh()
+    assert pad in feature_history.related(sketch, 'InList', workspace.history_items)
+    assert sketch in feature_history.related(pad, 'OutList', workspace.history_items)
+    workspace.reveal_history(pad)
+    assert Gui.Selection.getSelection() == [pad]
+    before = [o.Visibility for o in doc.Objects]
+    preview = feature_history.FeaturePreview(workspace, pad)
+    preview.show()
+    for index in range(len(preview.steps)):
+        preview.marker.setValue(index)
+        assert preview.scene.items()
+    preview.close()
+    assert before == [o.Visibility for o in doc.Objects] and math.isclose(pad.Shape.Volume, 1000)
+    broken = doc.addObject('Part::Cut', 'BrokenCut')
+    broken.Base = pad
+    doc.recompute()
+    assert feature_history.first_error(doc) == broken
+    workspace.refresh()
+    assert not workspace.error_button.isHidden()
+    workspace.jump_to_error()
+    assert broken.Label in workspace.main.statusBar().currentMessage()
+    doc.removeObject(broken.Name)
+    doc.recompute()
+    Gui.Selection.clearSelection()
     workspace.sketch()
     Gui.updateGui()
     assert workspace.current_sketch() and workspace.toolbar.isVisible() and not workspace.restored
     finish = workspace.ribbon_stack.currentWidget().groups[-1]
-    assert finish[3] and finish[0].isVisible() and finish[2][0].isVisible()
+    assert finish[5] and finish[0].isVisible() and finish[2]["finish_sketch"].isVisible()
     workspace.finish_sketch()
     Gui.updateGui()
     assert Gui.fluxcad_workspace is workspace and workspace.current_sketch() is None
@@ -117,6 +149,29 @@ def check_workspace(profile):
     App.setActiveDocument(case.Name)
     workspace.refresh()
     assert workspace.doc_title.text() == case.Label
+    import project_browser
+    workspace.toggle_projects()
+    projects = workspace.projects
+    projects.prefs.SetString('Folder', str(profile))
+    projects.tabs.setCurrentIndex(0)
+    projects.refresh()
+    assert projects.isVisible() and projects.current() == target
+    projects.toggle_pin()
+    projects.tabs.setCurrentIndex(2)
+    assert projects.current() == target
+    backup = profile / 'case.20261211-120000.FCBak'
+    example_tools.copy_new_file(target, backup)
+    assert backup in project_browser.versions(target)
+    from unittest.mock import patch
+    restored = profile / 'restored.FCStd'
+    with patch.object(W.QInputDialog, 'getItem', return_value=(backup.name, True)), \
+            patch.object(W.QFileDialog, 'getSaveFileName', return_value=(str(restored), '')):
+        projects.open_version()
+    assert Path(App.ActiveDocument.FileName) == restored and Path(case.FileName) == target
+    assert restored.read_bytes() == backup.read_bytes()
+    App.closeDocument(App.ActiveDocument.Name)
+    workspace.toggle_projects()
+    assert projects.isHidden()
 
     # FreeCAD can deliver the deferred toolbar update after returning to its native UI.
     workspace.workbench_changed("PartWorkbench")
@@ -125,6 +180,21 @@ def check_workspace(profile):
     assert workspace.restored and not workspace.timer.isActive()
     assert Gui.activeWorkbench().name() == previous
     assert workspace.toolbar.isHidden()
+    native = App.ParamGet('User parameter:BaseApp/Preferences/General')
+    original_language = native.GetString('Language')
+    i18n.save_language("ru")
+    assert native.GetString('Language') == original_language
+    Gui.activateWorkbench("FullArcCADWorkbench")
+    russian = Gui.fluxcad_workspace
+    assert i18n.language() == 'ru' and i18n.tr('展開') == 'Развёртка'
+    assert russian.ribbon_actions['extrude'].text() == 'Выдавливание'
+    russian.ribbon_actions['search'].trigger()
+    for term in ('выдавливание', 'Extrude'):
+        russian.search_dialog.query.setText(term)
+        assert any(russian.search_dialog.results.item(i).data(QtCore.Qt.UserRole) == 'extrude'
+                   for i in range(russian.search_dialog.results.count()))
+    russian.search_dialog.close()
+    russian.leave()
     i18n.save_language("pt-BR")
     Gui.activateWorkbench("FullArcCADWorkbench")
     assert i18n.language() == "pt-BR"
@@ -137,6 +207,9 @@ def check_workspace(profile):
     Gui.updateGui()
     assert Gui.fluxcad_workspace.restored
     entry = Path(App.getUserAppDataDir()) / "Mod/FullArcCAD/source-runtime/FullArcCAD.FCMacro"
+    if os.environ.get('FULLARCCAD_TEST_ADDON'):
+        assert not list(entry.parents[1].rglob('*.FCMacro'))
+        return
     runpy.run_path(str(entry), run_name="__main__")
     assert Gui.fluxcad_workspace.toolbar.isVisible() and not Gui.fluxcad_workspace.native_workbench
     Gui.fluxcad_workspace.leave()

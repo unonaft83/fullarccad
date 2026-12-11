@@ -3,6 +3,7 @@ from panel_focus import hide_modeling_panel
 from i18n import tr
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 from PySide import QtCore, QtGui, QtWidgets as W
 from pivy import coin
 import model
@@ -24,7 +25,9 @@ class ExtrudePanel(QtCore.QObject):
         self.preview_shape = None
         self.panel = W.QFrame(ws.main)
         self.panel.setObjectName('FluxExtrudePanel')
-        self.panel.setStyleSheet('QFrame#FluxExtrudePanel {background:#f6f6f6;border:1px solid #b9c9d2;}')
+        self.panel.setStyleSheet(
+            'QFrame#FluxExtrudePanel {background:#f6f6f6;border:1px solid #b9c9d2;}'
+            'QFrame#FluxExtrudePanel QLabel {color:#263440;}')
         layout = W.QVBoxLayout(self.panel)
         layout.setContentsMargins(10,8,10,10)
         self.heading = W.QLabel(tr('押し出し'))
@@ -182,16 +185,19 @@ class ExtrudePanel(QtCore.QObject):
         self.preview_shape = None
 
     def show_shape(self,shape,operation):
+        color = (0.85,0.33,0.20) if operation=='cut' else (0.95,0.62,0.17) if operation=='plane' else (0.22,0.64,0.87)
+        node = ExtrudePanel.preview_mesh(shape,color,.28,flat=operation=='plane')
+        ExtrudePanel.attach_preview(self,shape,node)
+
+    @staticmethod
+    def preview_mesh(shape,color,transparency,flat=False):
         vertices,triangles = shape.tessellate(.1)
         node = coin.SoSeparator()
-        pick = coin.SoPickStyle(); pick.style=coin.SoPickStyle.UNPICKABLE; node.addChild(pick)
-        transparency = coin.SoTransparencyType(); transparency.value=coin.SoTransparencyType.SORTED_OBJECT_BLEND
-        node.addChild(transparency)
-        if operation=='plane':
+        if flat:
             light=coin.SoLightModel();light.model=coin.SoLightModel.BASE_COLOR;node.addChild(light)
         material = coin.SoMaterial()
-        material.diffuseColor = (0.85,0.33,0.20) if operation=='cut' else (0.95,0.62,0.17) if operation=='plane' else (0.22,0.64,0.87)
-        material.transparency = .28
+        material.diffuseColor = color
+        material.transparency = transparency
         node.addChild(material)
         coords = coin.SoCoordinate3()
         coords.point.setValues(0,len(vertices),[tuple(vertex) for vertex in vertices]); node.addChild(coords)
@@ -205,9 +211,98 @@ class ExtrudePanel(QtCore.QObject):
         mesh=coin.SoIndexedFaceSet()
         mesh.coordIndex.setValues(0,len(triangles)*4,[entry for tri in triangles for entry in (*tri,-1)])
         node.addChild(mesh)
+        return node
+
+    def attach_preview(self,shape,contents):
+        node = coin.SoSeparator()
+        pick = coin.SoPickStyle(); pick.style=coin.SoPickStyle.UNPICKABLE; node.addChild(pick)
+        transparency = coin.SoTransparencyType(); transparency.value=coin.SoTransparencyType.SORTED_OBJECT_BLEND
+        node.addChild(transparency)
+        node.addChild(contents)
         graph=Gui.activeDocument().activeView().getSceneGraph(); graph.addChild(node)
         self.overlay=(graph,node)
         self.preview_shape=shape
+
+    @staticmethod
+    def preview_lines(paths,color):
+        node = coin.SoAnnotation()
+        light = coin.SoLightModel(); light.model = coin.SoLightModel.BASE_COLOR; node.addChild(light)
+        depth = coin.SoDepthBuffer(); depth.test = False; depth.write = False; node.addChild(depth)
+        style = coin.SoDrawStyle(); style.lineWidth = 2.5; node.addChild(style)
+        material = coin.SoBaseColor(); material.rgb.setValue(*color); node.addChild(material)
+        coords = coin.SoCoordinate3()
+        points = [tuple(point) for path in paths for point in path]
+        coords.point.setValues(0,len(points),points); node.addChild(coords)
+        lines = coin.SoLineSet()
+        lines.numVertices.setValues(0,len(paths),[len(path) for path in paths]); node.addChild(lines)
+        return node
+
+    def show_cut_preview(self,result,tool,values,origin,normal,placement=None):
+        from model_extents import plane, project_range
+
+        target = values['target']
+        removed = tool.common(model.world_shape(target))
+        start = origin+normal*values.get('start_offset',0)
+        direction = values['direction']
+        extent = values.get('extent','distance')
+        if extent=='face':
+            limit, name = values['limit'], values['face_name']
+            cap, cap_normal = plane(limit,name)
+            travel = -normal if direction=='reverse' else normal
+            cap += travel*values.get('end_offset',0)
+            distance = (cap-start).dot(cap_normal)/normal.dot(cap_normal)
+            distances = [distance]
+            cap_planes = [(cap,cap_normal)]
+        else:
+            if extent=='distance':
+                forward,backward = model.extrusion_lengths(values['distance'],direction,values['second'])
+            else:
+                low,high = project_range(tool,normal,start)
+                forward = high if direction!='reverse' else 0
+                backward = -low if direction!='forward' else 0
+            distances = [depth for depth in (forward,-backward) if abs(depth)>1e-8]
+            cap_planes = [(start+normal*depth,normal) for depth in distances]
+
+        caps = []
+        for face in tool.Faces:
+            if not isinstance(face.Surface,Part.Plane):
+                continue
+            lo,hi,bottom,top = face.ParameterRange
+            face_normal = face.normalAt((lo+hi)/2,(bottom+top)/2)
+            if any(abs(abs(face_normal.dot(axis))-1)<1e-7 and
+                   abs((face.CenterOfMass-point).dot(axis))<1e-6 for point,axis in cap_planes):
+                caps.extend(edge.discretize(Deflection=.1) for edge in face.Edges)
+        seed = App.Vector(1,0,0) if abs(normal.x)<.9 else App.Vector(0,1,0)
+        across = normal.cross(seed); across.normalize()
+        arrows = []
+        for distance in distances:
+            end = start+normal*distance
+            size = min(abs(distance)*.25, max(.1,tool.BoundBox.DiagonalLength*.08))
+            root = end-normal*(size if distance>0 else -size)
+            arrows.extend([[start,end],[root+across*(size*.5),end,root-across*(size*.5)]])
+        if placement is not None:
+            result.Placement = placement.multiply(result.Placement)
+            removed.Placement = placement.multiply(removed.Placement)
+            arrows = [[placement.multVec(point) for point in path] for path in arrows]
+            caps = [[placement.multVec(point) for point in path] for path in caps]
+        node = coin.SoSeparator()
+        retained = self.preview_mesh(result,(.17,.49,.76),.68)
+        retained.setName('FluxCutTarget'); node.addChild(retained)
+        removal = self.preview_mesh(removed,(1.,.42,.12),.08,flat=True)
+        removal.setName('FluxCutRemoved'); node.addChild(removal)
+        arrow_node = self.preview_lines(arrows,(1.,.75,.10))
+        arrow_node.setName('FluxCutDirection'); node.addChild(arrow_node)
+        if caps:
+            cap_node = self.preview_lines(caps,(.08,.93,.78))
+            cap_node.setName('FluxCutEnd'); node.addChild(cap_node)
+        self.attach_preview(result,node)
+        depths = ' / '.join('%+.3f'%distance for distance in distances)
+        detail = tr('対象：%s • 除去：%.3f mm³ • 深さ：%s mm',
+                    'Target: %s • Removed: %.3f mm³ • Depth: %s mm')%(target.Label,removed.Volume,depths)
+        if extent=='face':
+            detail += '\n'+tr('終点面：%s / %s','End face: %s / %s')%(limit.Label,name)
+        return detail+'\n'+tr('青：残る対象　橙：除去　黄：方向　青緑：終端',
+                              'Blue: retained target • Orange: removed • Yellow: direction • Teal: end')
 
     def update_preview(self):
         self.timer.stop()
@@ -229,7 +324,14 @@ class ExtrudePanel(QtCore.QObject):
                 raise ValueError(tr('スケッチが変更されました。キャンセルして領域を選び直してください。'))
             tool = model.extrusion_shapes(self.sketch,self.regions,values['indices'],values['distance'],values['direction'],values['second'])
             result = model.extrusion_result(tool,values['target'],values['operation'])
-            self.show_shape(result,values['operation'])
+            detail = ''
+            if values['operation']=='cut':
+                from model_extents import profile_faces
+                faces = profile_faces(self.sketch,self.regions,values['indices'])
+                normal = self.sketch.getGlobalPlacement().Rotation.multVec(App.Vector(0,0,1))
+                detail = '\n'+self.show_cut_preview(result,tool,values,faces[0].CenterOfMass,normal)
+            else:
+                self.show_shape(result,values['operation'])
             if values['operation']!='new':
                 target=values['target']
                 self.hidden.append((target,bool(target.Visibility)))
@@ -238,7 +340,7 @@ class ExtrudePanel(QtCore.QObject):
             self.accept_button.setEnabled(True)
             self.status.setStyleSheet('color:#245b73;')
             self.status.setText(tr('%d 領域を選択 / 結果の体積：%.3f mm³\n%s のプレビュー')%
-                                (len(values['indices']),result.Volume,self.operation.currentText()))
+                                (len(values['indices']),result.Volume,self.operation.currentText())+detail)
         except Exception as error:
             self.clear_preview()
             self.status.setStyleSheet('color:#ac3830;')

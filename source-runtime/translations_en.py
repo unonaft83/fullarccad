@@ -1,5 +1,6 @@
 """English strings for FluxCAD. Keys are the original Japanese messages."""
-EN = {'面の中心を合わせる': 'Align face centers',
+EN = {'展開': 'Unfold',
+ '面の中心を合わせる': 'Align face centers',
  '平面のみを合わせる': 'Align planes only',
  '位置': 'Position',
  '面を向かい合わせる': 'Opposing faces',

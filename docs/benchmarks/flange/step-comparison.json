@@ -1,0 +1,44 @@
+{
+  "units": "mm",
+  "comparison_frame": "original export coordinates, no alignment",
+  "freecad": {
+    "sha256": "d96aa8723ddb0094d66b1fcc035e0d609af936b7b86f2d67773b4dbee2928c88",
+    "solids": 1,
+    "faces": 11,
+    "volume_mm3": 45183.43274147971,
+    "area_mm2": 14358.641289714997,
+    "min_mm": [
+      -40.0,
+      -40.0,
+      0.0
+    ],
+    "max_mm": [
+      40.0,
+      40.0,
+      20.0
+    ]
+  },
+  "fusion": {
+    "sha256": "6f8602c431565f64263ab61fd8128452ae587e55319a659ba95d5d58fe85fe6b",
+    "solids": 1,
+    "faces": 11,
+    "volume_mm3": 45183.43274147961,
+    "area_mm2": 14358.641289714993,
+    "min_mm": [
+      -40.0,
+      -40.0,
+      0.0
+    ],
+    "max_mm": [
+      40.0,
+      40.0,
+      20.0
+    ]
+  },
+  "common_mm3": 45183.432741479715,
+  "freecad_only_mm3": 0.0,
+  "fusion_only_mm3": 0.0,
+  "volume_tolerance_mm3": 0.001,
+  "bounds_tolerance_mm": 0.001,
+  "match": true
+}

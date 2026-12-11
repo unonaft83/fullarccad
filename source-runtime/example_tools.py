@@ -31,6 +31,10 @@ def copy_example(key, destination):
     examples = (Path(__file__).resolve().parent / 'examples').resolve()
     if target.suffix.lower() != '.fcstd' or target.resolve().is_relative_to(examples):
         raise ValueError(tr('使用例フォルダーの外に、新しいFCStdファイル名を指定してください。', 'Choose a new FCStd filename outside the examples folder.'))
+    return copy_new_file(source, target)
+
+
+def copy_new_file(source, target):
     created = False
     try:
         with source.open('rb') as incoming:

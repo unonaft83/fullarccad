@@ -31,7 +31,8 @@ def main():
     work=build/'native-source';work.mkdir(exist_ok=True)
     # Sources and generated C remain private; the distribution receives only .pyd.
     for p in source.glob('*.py'):shutil.copy2(p,work/p.name) if not (work/p.name).exists() or p.read_bytes()!=(work/p.name).read_bytes() else None
-    (work/'_fullarc_entry.py').write_text((source/'FluxCAD.FCMacro').read_text(encoding='utf-8-sig'),encoding='utf-8')
+    entry = 'import workbench_entry\n' if (source/'workbench_entry.py').exists() else (source/'FluxCAD.FCMacro').read_text(encoding='utf-8-sig')
+    (work/'_fullarc_entry.py').write_text(entry,encoding='utf-8')
     launch=(ROOT/'Launch.FCMacro').read_text(encoding='utf-8-sig')
     old="runpy.run_path(str(_root/'FluxCAD.FCMacro'),run_name='__main__')"
     if old not in launch:raise RuntimeError('Unexpected Launch.FCMacro; refusing to package unprotected source')

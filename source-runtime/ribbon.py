@@ -1,10 +1,10 @@
 """Fusion-inspired command ribbon, using original icons and FreeCAD commands."""
-from i18n import tr
+from i18n import tr, command_aliases
 import os
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets as W
-from ribbon_page import DocumentTitle, MenuButton, RibbonHeader, RibbonPage
+from ribbon_page import DocumentTitle, MenuButton, RibbonHeader, RibbonMenu, RibbonPage
 
 STYLE = '''
 QWidget#FluxRibbon {background:#f6f8fa;color:#233746;}
@@ -48,6 +48,7 @@ def build(ws):
         path = os.path.join(os.path.dirname(__file__),'icons',icon+'.svg')
         ico = QtGui.QIcon(path if os.path.exists(path) else ':/icons/'+icon+'.svg')
         a = QtGui.QAction(ico,text,root)
+        a.setProperty('FluxSearchAliases', command_aliases(key, text))
         a.triggered[bool].connect(__import__('builtins')._fullarc_qt_slot(lambda checked=False: ws.safe(callback),(1, 0, False, False)))
         if shortcut:
             # Show the key in menus while keeping window-wide shortcuts out of text editors.
@@ -64,6 +65,7 @@ def build(ws):
 
     action('new',tr('新規デザイン'),'document-new',command('Std_New'))
     action('open',tr('開く…'),'document-open',command('Std_Open'))
+    action('projects', tr('Projects'), 'document-open', ws.toggle_projects)
     try:
         import PathGui  # registers the native CAM icons in Qt's resource system
     except ImportError:
@@ -643,6 +645,7 @@ def build(ws):
     file_button.setText(tr('ファイル'))
     file_menu = W.QMenu(file_button)
     file_menu.setObjectName('FluxFileMenu')
+    file_menu.addAction(ws.ribbon_actions['projects'])
     for key in ['new','open','solidworks_open','solidworks_brep_open','examples','example_guide','save','save_as','export']:
         file_menu.addAction(ws.ribbon_actions[key])
     file_button.setMenu(file_menu)
@@ -722,23 +725,31 @@ def build(ws):
     ws.ribbon_stack.setSizePolicy(W.QSizePolicy.Ignored,W.QSizePolicy.Fixed)
     right.addWidget(ws.ribbon_stack);layout.addLayout(right)
 
-    def populate(menu,keys,path):
+    def populate(menu,keys,path,page,group_key,command_actions,featured):
         # Keep Python wrappers alive across native workbench switches (PySide 6).
         ws.ribbon_menus[path]=menu
         menu.setObjectName('FluxMenu_'+path)
+        page.register_commands(menu,group_key,command_actions,featured)
         for key in keys:
             if key is None:menu.addSeparator()
             elif isinstance(key,tuple):
                 title,children=key
-                submenu=W.QMenu(title,menu);menu.addMenu(submenu)
-                populate(submenu,children,path+' > '+title)
+                submenu=RibbonMenu(title,menu,None);menu.addMenu(submenu)
+                populate(submenu,children,path+' > '+title,page,group_key,command_actions,featured)
             else:
                 a=ws.ribbon_actions[key];menu.addAction(a)
                 if not a.property('FluxMenuPath'):a.setProperty('FluxMenuPath',path)
 
-    def page(name,groups):
-        page = RibbonPage()
-        for title, keys, featured in groups:
+    def command_keys(entries):
+        for entry in entries:
+            if isinstance(entry,tuple):
+                yield from command_keys(entry[1])
+            elif entry is not None:
+                yield entry
+
+    def page(key,group_keys,name,groups):
+        page = RibbonPage(key)
+        for group_key,(title, keys, featured) in zip(group_keys,groups,strict=True):
             frame = W.QFrame()
             frame.setObjectName('FluxGroup')
             group = W.QVBoxLayout(frame)
@@ -746,17 +757,24 @@ def build(ws):
             group.setSpacing(0)
             icons = W.QHBoxLayout()
             icons.setSpacing(1)
-            shortcuts = [button(icons,ws.ribbon_actions[key],True) for key in featured]
+            shortcuts = {}
+            command_actions = {}
+            for command_key in dict.fromkeys([*featured,*command_keys(keys)]):
+                a = ws.ribbon_actions[command_key]
+                shortcut = button(icons,a,True)
+                shortcut.setProperty('FluxCommandKey',command_key)
+                shortcuts[command_key] = shortcut
+                command_actions[a] = command_key
             group.addLayout(icons)
             label = MenuButton(title)
             label.setObjectName('FluxGroupLabel')
             label.setSizePolicy(W.QSizePolicy.Expanding,W.QSizePolicy.Fixed)
-            dropdown = W.QMenu(title,label)
-            populate(dropdown,keys,name+' > '+title)
+            dropdown = RibbonMenu(title,label,None)
+            populate(dropdown,keys,name+' > '+title,page,group_key,command_actions,featured)
             ws.ribbon_menus[name+'.'+title]=dropdown
             label.setMenu(dropdown)
             group.addWidget(label)
-            page.add_group(frame,label,shortcuts,'finish_sketch' in featured)
+            page.add_group(group_key,frame,label,shortcuts,featured,'finish_sketch' in featured)
         ws.ribbon_stack.addWidget(page)
     action('scale_dimensions',tr('寸法で拡大・縮小…','Resize by Dimensions…'),'mesh-scale',__import__('builtins')._fullarc_qt_slot(lambda:ws.dimension_scale.start(),(0, 0, False, False))).setToolTip(tr('現在寸法を確認し、X・Y・Zの増減量をmmで指定します。','Show current dimensions and enter signed X/Y/Z changes in mm.'))
     action('interference',tr('干渉チェック…','Interference…'),'interference',__import__('builtins')._fullarc_qt_slot(lambda:ws.interference.start(),(0, 0, False, False))).setToolTip(tr('ボディ同士の重なりを赤く表示し、干渉体積を確認します。','Inspect overlapping bodies and show shared volume in red.'))
@@ -788,7 +806,7 @@ def build(ws):
         blocked = action(key, sheet_hint, 'sheet-base', lambda: None)
         blocked.setEnabled(False)
         blocked.setVisible(False)
-    page(tr('ソリッド'),[
+    page('solid',('sketch','create','modify','construct','inspect','insert','assemble','select'),tr('ソリッド'),[
         (tr('スケッチ'),['sketch','sketch_plane','rectangle','alternating_polygon',None,'edit_sketch','validate_sketch'],['sketch']),
         (tr('作成'),['sketch',None,'extrude','tapered_extrude','revolve','sweep','guided_sweep','fixed_sweep','loft','hole',None,'box','cylinder','sphere','dome','torus','coil','spiral','pipe','solid_text','text_sketch',None,(tr('パターン'),['linear_pattern','circular_pattern','path_pattern']),'mirror'],['extrude','revolve','sweep','loft']),
         (tr('修正'),['fillet','all_edges_fillet','chamfer','shell','face_offset','delete_faces','solid_draft','angle_chamfer','split_face',None,'join','cut','intersect','split_body','refine_shape',None,'move_copy','align','move','move_numeric','solid_scale','scale_dimensions',None,'parameters','appearance'],['fillet','chamfer','shell','join','move_copy']),
@@ -797,7 +815,7 @@ def build(ws):
         (tr('挿入'),['insert','insert_native'],['insert']),
         (tr('アセンブリ','Assemble'),['component','duplicate_component','ground_component',None,'rigid_joint','revolute_joint','slider_joint','cylindrical_joint','ball_joint','motion_link','linear_motion_link','release_joint'],['component']),
         (tr('選択'),['select','box_select','select_all','visible_solids','visible_meshes','invert_visible','fit_selection',None,'edit_sketch'],['select'])])
-    page(tr('スケッチ'),[
+    page('sketch',('create','modify','constraints','inspect','select','finish'),tr('スケッチ'),[
           (tr('作成'),['line','midpoint_line','polyline',(tr('長方形'),['draw_rectangle','center_rectangle','rounded_rectangle']),(tr('円'),['circle','circle3']),(tr('円弧'),['arc3','arc']),(tr('スプライン'),['spline','control_spline','conic_curve','spline_insert_knot','spline_increase_degree','spline_decrease_degree',None,'spline_comb','spline_control_polygon']),'polygon','circumscribed_polygon','text_sketch',(tr('楕円'),['ellipse','elliptical_arc','ellipse_dimensions',None,'ellipse_resize','ellipse_center']),(tr('スロット'),['slot','arc_slot']),'point',None,
                       'sketch_mirror',(tr('パターン'),['sketch_rectangular_pattern','sketch_rotate']),None,
                       (tr('投影 / 含める','Project / Include'),['project','sketch_intersection']),None,'dimension',
@@ -808,15 +826,15 @@ def build(ws):
           (tr('検査'),['measure','validate_sketch'],['measure']),
           (tr('選択'),['select_sketch'],['select_sketch']),
           (tr('スケッチを終了'),['finish_sketch'],['finish_sketch'])])
-    page(tr('ユーティリティ'),[(tr('ナビゲーション'),['fit','fit_selection','look_at_face','top','front','right'],['fit','top','front','right']),
+    page('utilities',('navigation','display','inspect'),tr('ユーティリティ'),[(tr('ナビゲーション'),['fit','fit_selection','look_at_face','top','front','right'],['fit','top','front','right']),
           (tr('表示設定'),['grid','grid_settings','axes','bottom_tabs','appearance','named_views'],['grid','axes']),(tr('検査'),['native_measure','measure','interference','section_analysis','cross_sections','edge_comb','surface_curvature','draft_analysis','check_geometry'],['native_measure'])])
-    page(tr('メッシュ'),[(tr('挿入'),['insert','insert_native'],['insert']),
+    page('mesh',('insert','create','modify','inspect','export','select'),tr('メッシュ'),[(tr('挿入'),['insert','insert_native'],['insert']),
          (tr('作成'),['mesh_tessellate'],['mesh_tessellate']),
          (tr('修正'),['move','move_numeric','mesh_translate','mesh_rotate','mesh_scale',None,'mesh_delete','mesh_components','mesh_refine','mesh_reduce','mesh_smooth','mesh_reverse','mesh_harmonize','mesh_fill','mesh_merge','mesh_convert','mesh_section','mesh_separate','mesh_cut',None,'appearance'],['mesh_delete','mesh_components','mesh_refine','move','mesh_rotate','mesh_scale','mesh_separate','mesh_cut']),
          (tr('検査'),['mesh_inspect','measure'],['mesh_inspect','measure']),
          (tr('出力','Export'),['export'],['export']),
          (tr('選択'),['select','box_select','select_all','visible_solids','visible_meshes','invert_visible','fit_selection'],['select'])])
-    page(tr('サーフェス'),[
+    page('surface',('sketch','create','modify','construct','inspect','insert','select'),tr('サーフェス'),[
         (tr('スケッチ'),['sketch','sketch_plane','rectangle'],['sketch']),
         (tr('作成'),['surface_extrude','surface_revolve','surface_sweep','surface_loft','ruled_strip',None,'surface_patch','surface_boundary','surface_sections'],['surface_extrude','surface_revolve','surface_sweep','surface_loft','surface_patch']),
         (tr('修正'),['surface_copy','natural_untrim','surface_untrim','surface_unstitch','surface_projection','surface_isocurve','surface_trim','reverse_normal','surface_stitch','surface_offset','surface_thicken','surface_extend','refine_shape',None,'solid_scale','appearance'],['surface_offset','surface_thicken','surface_extend']),
@@ -824,7 +842,7 @@ def build(ws):
         (tr('検査'),['native_measure','measure','interference','section_analysis','cross_sections','edge_comb','surface_curvature','draft_analysis','check_geometry'],['native_measure','section_analysis']),
         (tr('挿入'),['insert','insert_native','export'],['insert']),
         (tr('選択'),['select','box_select','select_all','visible_solids','visible_meshes','invert_visible','fit_selection'],['select'])])
-    page(tr('図面','Drawing'),[
+    page('drawing',('sheet','create','dimensions','annotations','modify','export','design'),tr('図面','Drawing'),[
         (tr('用紙','Sheet'),['drawing_new','drawing_open','drawing_sheet'],['drawing_new']),
         (tr('作成','Create'),['drawing_view','drawing_projection','drawing_section','drawing_detail'],['drawing_view','drawing_projection','drawing_section','drawing_detail']),
         (tr('寸法','Dimensions'),['drawing_length','drawing_horizontal','drawing_vertical','drawing_radius','drawing_diameter','drawing_angle'],['drawing_length','drawing_diameter','drawing_angle']),
@@ -848,13 +866,13 @@ def build(ws):
     action('independent_sheet_refresh',tr('独自展開を一括更新','Refresh all independent developments'),'sheet-unfold',lambda:independent_sheet_ui.refresh_flats(ws))
     action('independent_sheet_dxf',tr('独自展開DXF…','Independent developed DXF…'),'drawing-export',lambda:independent_sheet_ui.export(ws))
     action('independent_sheet_table',tr('独自曲げ表CSV…','Independent bend table CSV…'),'export',lambda:independent_sheet_ui.export_table(ws))
-    page(tr('シートメタル'),[
+    page('sheet',('sketch','create','unfold','inspect','export'),tr('シートメタル'),[
         (tr('スケッチ'),['sketch','sketch_plane','rectangle','edit_sketch'],['sketch']),
         (tr('作成'),['independent_sheet_base','independent_sheet_bend','independent_sheet_hem','independent_sheet_sketch_bend','independent_sheet_holes','independent_sheet_tray'],['independent_sheet_base','independent_sheet_bend','independent_sheet_holes','independent_sheet_tray']),
         (tr('展開'),['independent_sheet_flat','independent_sheet_sketch','independent_sheet_refresh'],['independent_sheet_flat']),
         (tr('検査'),['native_measure','check_geometry'],['native_measure']),
         (tr('出力','Export'),['independent_sheet_dxf','independent_sheet_table'],['independent_sheet_dxf'])])
-    page(tr('プラスチック'),[
+    page('plastic',('sketch','create','modify','inspect','export'),tr('プラスチック'),[
         (tr('スケッチ'),['sketch','rectangle','alternating_polygon','edit_sketch'],['sketch']),
         (tr('作成'),['plastic_rib', 'plastic_gusset', 'plastic_boss', 'plastic_snap', 'extrude'],['plastic_rib', 'plastic_gusset', 'plastic_boss', 'plastic_snap']),
         (tr('修正'),['shell','fillet','chamfer','face_offset','delete_faces','solid_draft','angle_chamfer','parameters'],['shell','fillet']),
@@ -871,7 +889,7 @@ def build(ws):
 
 def build_manage_page(ws, page, tr):
     ws.manage_page_index = ws.ribbon_stack.count()
-    page(tr('管理','Manage'), [
+    page('manage',('document','parameters','manufacturing','components','inspect','export'),tr('管理','Manage'), [
         (tr('文書','Document'), ['new','open','examples','example_guide','save','save_as'], ['new','open','save']),
         (tr('パラメータ','Parameters'), ['parameters'], ['parameters']),
         (tr('加工','Manufacturing'), ['cam_setup','cam_profile','cam_pocket','cam_drill','cam_face','cam_sim','cam_post'], ['cam_setup','cam_profile','cam_pocket','cam_drill','cam_face','cam_sim','cam_post']),
@@ -890,12 +908,18 @@ def select_ribbon_page(ws, index):
 
 def build_workspace_menu(ws, workspace_menu, tr):
     import drawing
+    workspace_menu.setToolTipsVisible(True)
     options = [(tr('デザイン'), 'design'), (tr('レンダリング', 'Rendering'), 'render'),
                (tr('アニメーション', 'Animation'), 'animation'), (tr('シミュレーション'), 'simulation'),
                (tr('製造'), 'manufacture'), (tr('図面'), 'drawing')]
     for title, key in options:
         option = workspace_menu.addAction(title)
         option.setEnabled(key in ('design', 'render', 'animation', 'drawing'))
+        if not option.isEnabled():
+            hint = ('Use the FEM workbench for engineering simulation.' if key == 'simulation'
+                    else 'CAM commands are available on the Manage tab.')
+            option.setToolTip(tr(hint))
+            option.setStatusTip(option.toolTip())
         option.setObjectName('FluxWorkspace_' + key)
         if key == 'render':
             def open_render():

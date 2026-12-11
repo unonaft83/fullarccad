@@ -14,9 +14,11 @@ From the repository root, pass the path to the FreeCAD **GUI executable** to the
 python tests/run_smoke.py "$env:LOCALAPPDATA\Programs\FreeCAD 26.3\bin\freecad.exe"
 ```
 
-The runner installs the add-on in a temporary profile and starts a separate process with model copies. It checks native workbench registration, the English default, narrow and wide ribbon layouts, sketch editing and the standalone macro. It also exercises sketch extrusion, STEP round-trip, linked dimensions, Undo/Redo, FCStd save and reopen, document switching and workspace restart. A successful run prints `PASS` and the FreeCAD, Python and Qt versions. A failed check exits with a nonzero status. A graphical session is required.
+The runner installs the add-on in a temporary profile. It checks workbench registration, English and Russian UI, wide and narrow ribbon layouts, sketch editing, cut previews, history navigation, backup recovery and the standalone macro. Modeling checks cover STEP round-trip, linked dimensions, Undo/Redo, FCStd save and reopen, document switching and workspace restart. A successful run prints `PASS` with the FreeCAD version. A graphical session is required.
 
 ## Publish a workbench release
+
+To prepare the `codex/addon-manager` branch, run `python packaging/export_addon.py work/addon-package` with a new destination directory. The export includes tracked runtime files from the working tree. Stage new modules first. Pass `--addon work/addon-package` to the GUI runner to exercise the native Addon Manager installer. Publish the contents of that directory at the root of the distribution branch.
 
 Set the new version in `package.xml` and add a matching dated section to `CHANGELOG.md`. Use version-specific links for downloads. Build with `python packaging/build_release.py`, then pass `--release releases/FullArcCAD-<version>-FreeCAD-workbench.zip` to the GUI smoke test above. This runs the install macro twice in a temporary profile, checks protection of the existing installation and restarts FreeCAD for the modeling checks.
 

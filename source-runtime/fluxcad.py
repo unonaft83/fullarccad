@@ -13,6 +13,7 @@ except ImportError:
 import model
 import model_features
 import browser_topology
+import feature_history
 from grid import Grid
 
 ROOT = os.path.dirname(__file__)
@@ -73,6 +74,7 @@ class Workspace:
         from save_guard import SaveGuard
         self.save_guard = SaveGuard(self)
         self.build_history()
+        self.projects = None
         from sketch_panel import SketchPanel
         self.sketch_panel = SketchPanel(self)
         from browser import Browser
@@ -196,8 +198,7 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         i18n.save_language(code)
         for key,action in self.language_actions.items():action.setChecked(key==code)
         W.QMessageBox.information(self.main,tr('表示言語の変更','Display Language'),
-            tr('言語設定を保存しました。作業を保存してFluxCADを再起動すると、FreeCADの標準画面も含めて反映されます。',
-               'Language saved. Save your work and restart FluxCAD to apply it to FluxCAD and the native FreeCAD interface.'))
+            tr('Reopen the FullArcCAD workbench to apply its language.'))
 
     def use_workbench(self, name):
         if self.native_workbench:
@@ -215,6 +216,15 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
             self.restore()
             if Gui.activeWorkbench().name() != self.entry_workbench:
                 Gui.activateWorkbench(self.entry_workbench)
+
+    def toggle_projects(self):
+        if self.projects is None:
+            from project_browser import Projects
+            self.projects = Projects(self)
+            self.main.addDockWidget(QtCore.Qt.LeftDockWidgetArea, self.projects)
+            self.projects.show()
+        else:
+            self.projects.setVisible(self.projects.isHidden())
 
     def workbench_changed(self, name):
         QtCore.QTimer.singleShot(0, __import__('builtins')._fullarc_qt_slot(self.compact))
@@ -276,6 +286,10 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         self.main.workbenchActivated.disconnect(__import__('builtins')._fullarc_qt_slot(self.workbench_changed))
         self.toolbar.hide()
         self.history.hide()
+        if self.projects is not None:
+            self.projects.hide()
+            self.projects.deleteLater()
+            self.projects = None
         for bar,(visible,margins,style) in self.previous_document_tabs.items():
             try:
                 bar.setStyleSheet(style)
@@ -296,6 +310,8 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
                 pass  # A closed document has already destroyed its Qt shortcuts.
 
     def build_history(self):
+        self.history_items = {}
+        self.history_selection = None
         self.history = W.QDockWidget(tr('デザイン履歴  •  選択してプロパティを編集'), self.main)
         self.history.setObjectName('FluxCADHistory')
         self.history.setFeatures(W.QDockWidget.DockWidgetMovable)
@@ -315,7 +331,17 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         self.list.itemDoubleClicked.connect(__import__('builtins')._fullarc_qt_slot(self.edit_history))
         self.list.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.list.customContextMenuRequested.connect(__import__('builtins')._fullarc_qt_slot(self.history_menu))
-        self.history.setWidget(self.list)
+        strip = W.QWidget()
+        row = W.QHBoxLayout(strip)
+        row.setContentsMargins(0,0,0,0)
+        self.error_button = W.QToolButton(strip)
+        self.error_button.setText('⚠')
+        self.error_button.setAccessibleName(tr('First recompute error'))
+        self.error_button.clicked.connect(self.jump_to_error)
+        self.error_button.hide()
+        row.addWidget(self.error_button)
+        row.addWidget(self.list)
+        self.history.setWidget(strip)
         self.main.addDockWidget(QtCore.Qt.BottomDockWidgetArea, self.history)
         self.apply_bottom_tabs()
 
@@ -349,9 +375,52 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
 
     def history_menu(self,point):
         menu = W.QMenu(self.list)
+        item = self.list.itemAt(point)
+        doc = App.ActiveDocument
+        obj = doc.getObject(item.data(QtCore.Qt.UserRole)) if doc and item else None
+        if obj:
+            menu.addAction(tr('Edit operation…'), lambda: self.edit_history(item))
+            feature_history.links(menu, self, obj)
+            feature_history.shared_faces(menu, self, obj)
+            if hasattr(obj, 'Shape'):
+                menu.addAction(tr('Preview feature history…'), lambda: self.preview_history(obj))
+        problem = feature_history.first_error(doc) if doc else None
+        if problem:
+            action = menu.addAction(tr('First recompute error') + ' — ' + problem.Label,
+                                    lambda: self.reveal_error(problem))
+            action.setToolTip(feature_history.error_reason(problem))
+        menu.addSeparator()
         hide = menu.addAction(tr('下段タブを隠す'))
         if menu.exec_(self.list.viewport().mapToGlobal(point))==hide:
             self.safe(self.toggle_bottom_tabs)
+
+    def preview_history(self, obj):
+        dialog = feature_history.FeaturePreview(self, obj)
+        try:
+            dialog.exec_()
+        finally:
+            dialog.deleteLater()
+
+    def reveal_error(self, obj):
+        visible = feature_history.related(obj, 'InList', self.history_items)
+        self.reveal_history(obj if obj.Name in self.history_items or not visible else visible[0])
+        self.main.statusBar().showMessage(obj.Label + ' — ' + feature_history.error_reason(obj), 15000)
+
+    def jump_to_error(self):
+        problem = feature_history.first_error(App.ActiveDocument) if App.ActiveDocument else None
+        if problem:
+            self.reveal_error(problem)
+
+    def reveal_history(self, obj):
+        item = self.history_items.get(obj.Name)
+        if not item or obj.Document != App.ActiveDocument:
+            return
+        if not self.bottom_tabs_visible:
+            self.toggle_bottom_tabs()
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(obj)
+        self.refresh()
+        self.list.scrollToItem(item, W.QAbstractItemView.PositionAtCenter)
 
     def select_history(self):
         for panel in (self.component_panel,self.joint_panel,self.primitive_panel,self.path_pattern_panel,self.construction_panel,self.construction_axis_panel):
@@ -537,17 +606,29 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         self.doc_title.setText(doc.Label if doc else tr('無題のデザイン'))
         objects = [o for o in doc.Objects if (browser_topology.has_shape(o) or getattr(o,'FluxJoint',False)) and not getattr(o,'FluxCADInternal',False) and not getattr(o,'FluxSplitPart',False)] if doc else []
         signature = (doc.Name if doc else '', tuple((o.Name,o.Label) for o in objects))
+        has_error = bool(doc and any(feature_history.error_reason(o) for o in doc.Objects))
+        self.error_button.setToolTip(tr('First recompute error'))
+        self.error_button.setVisible(has_error)
         signals = self.list.blockSignals(True)
         try:
             if signature != self.signature:
                 self.signature = signature
                 self.list.clear()
+                self.history_items.clear()
+                self.history_selection = None
                 for i,obj in enumerate(objects):
                     item = W.QListWidgetItem('%02d  %s' % (i+1,obj.Label))
                     item.setData(QtCore.Qt.UserRole, obj.Name)
                     item.setToolTip(tr('クリックで選択。Ctrl＋クリックで追加・解除。切り取りは本体→工具の順に選択します。'))
                     self.list.addItem(item)
+                    self.history_items[obj.Name] = item
             selected = {obj.Name for obj in Gui.Selection.getSelection() if obj.Document==doc}
+            if selected != self.history_selection:
+                self.history_selection = selected
+                if len(selected) == 1:
+                    focus = self.history_items.get(next(iter(selected)))
+                    if focus:
+                        self.list.scrollToItem(focus)
             for i in range(self.list.count()):
                 item = self.list.item(i)
                 item.setSelected(item.data(QtCore.Qt.UserRole) in selected)
@@ -571,6 +652,11 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
                     help_text += tr('\nダブルクリックで操作と工具を編集。','\nDouble-click to edit the operation and tools.')
                 elif obj.TypeId in ('Part::Fillet','Part::Chamfer'):
                     help_text += tr('\nダブルクリックで辺と寸法を編集。','\nDouble-click to edit edges and dimensions.')
+                reason = feature_history.error_reason(obj)
+                if reason:
+                    item.setForeground(QtGui.QBrush(QtGui.QColor('#b43c30')))
+                    help_text = reason + '\n' + help_text
+                item.setText(('%s%02d  %s' % ('⚠ ' if reason else '', i+1, obj.Label)))
                 item.setToolTip(help_text)
         finally:
             self.list.blockSignals(signals)

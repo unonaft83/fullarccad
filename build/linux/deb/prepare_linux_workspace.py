@@ -12,7 +12,7 @@ dest.mkdir(parents=True);source=project/'source-runtime'
 shutil.copytree(source,dest/'source-runtime',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
 private=dest/'private-source';private.mkdir()
 for p in source.glob('*.py'):shutil.copy2(p,private/p.name)
-(private/'_fullarc_entry.py').write_text((source/'FluxCAD.FCMacro').read_text(encoding='utf-8-sig'),encoding='utf-8')
+(private/'_fullarc_entry.py').write_text('import workbench_entry\n',encoding='utf-8')
 for p in (project/'build/linux/platform-source').glob('_fullarc_linux_*.py'):shutil.copy2(p,private/p.name)
 stage=dest/'stage';runtime=stage/'runtime';runtime.mkdir(parents=True)
 for name in ('addons','icons','templates','solidworks_reader','examples'):shutil.copytree(source/name,runtime/name,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))

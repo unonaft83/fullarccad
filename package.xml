@@ -2,11 +2,12 @@
 <package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
   <name>FullArcCAD</name>
   <description>A ribbon workspace for parametric modeling in FreeCAD.</description>
-  <version>0.2.309</version>
+  <version>0.2.310</version>
+  <date>2026-12-11</date>
   <maintainer>unonaft83</maintainer>
   <author>victriokook</author>
   <license file="LICENSE">MIT</license>
-  <url type="repository" branch="main">https://github.com/unonaft83/fullarccad</url>
+  <url type="repository" branch="codex/addon-manager">https://github.com/unonaft83/fullarccad</url>
   <icon>source-runtime/icons/fullarccad.svg</icon>
   <content>
     <workbench>

@@ -154,11 +154,15 @@ def profile_faces(sketch, regions, indices):
     return faces
 
 
-def preview(faces, sketch, operation='new', **values):
+def preview_shapes(faces, sketch, operation='new', **values):
     if values['extent']=='through' and operation!='cut':
         raise ValueError(tr('貫通は「切り取り」で使用してください。','Through All is available for Cut.'))
     tool=tool_shape(faces,sketch.getGlobalPlacement().Rotation.multVec(App.Vector(0,0,1)),**values)
-    return model.extrusion_result(tool,values.get('target'),operation)
+    return tool,model.extrusion_result(tool,values.get('target'),operation)
+
+
+def preview(faces, sketch, operation='new', **values):
+    return preview_shapes(faces,sketch,operation,**values)[1]
 
 
 def tool(obj):return obj if hasattr(obj,'SourceSketch') else obj.Tool

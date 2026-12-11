@@ -45,5 +45,5 @@ class FullArcCADWorkbench(Gui.Workbench):
         workspace = getattr(Gui, "fluxcad_workspace", None)
         if workspace and workspace.native_workbench and not workspace.restored:
             return
-        entry = Path(__file__).parent / "source-runtime" / "FullArcCAD.FCMacro"
+        entry = Path(__file__).parent / "source-runtime" / "workbench_entry.py"
         runpy.run_path(str(entry), run_name="__main__")

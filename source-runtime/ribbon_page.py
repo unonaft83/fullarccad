@@ -1,7 +1,8 @@
 """Keep ribbon menus readable while sharing spare width between their shortcuts."""
 from PySide import QtCore, QtGui, QtWidgets as W
+import FreeCAD as App
 
-from i18n import tr
+from i18n import PREFERENCES, tr
 
 
 class MenuButton(W.QPushButton):
@@ -13,6 +14,19 @@ class MenuButton(W.QPushButton):
 
     def minimumSizeHint(self):
         return self.sizeHint()
+
+
+class RibbonMenu(W.QMenu):
+    def __init__(self, title, parent, pin_menu):
+        super().__init__(title, parent)
+        self.pin_menu = pin_menu
+
+    def contextMenuEvent(self, event):
+        action = self.actionAt(event.pos())
+        if action and self.pin_menu(action, event.globalPos()):
+            event.accept()
+        else:
+            super().contextMenuEvent(event)
 
 
 class DocumentTitle(W.QLabel):
@@ -37,21 +51,65 @@ class RibbonHeader(W.QFrame):
 
 
 class RibbonPage(W.QWidget):
-    def __init__(self):
+    def __init__(self, key):
         super().__init__()
         self.groups = []
+        self.preferences = App.ParamGet(PREFERENCES + '/Ribbon/' + key)
+        self.pin_actions = {}
         self.row = W.QHBoxLayout(self)
         self.row.setContentsMargins(0, 0, 0, 0)
         self.row.setSpacing(3)
         self.more = MenuButton(tr('その他', 'More'))
         self.more.setObjectName('FluxOverflow')
-        self.more.setMenu(W.QMenu(self.more))
+        self.more.setMenu(RibbonMenu('', self.more, self._menu_pin))
         self.row.addWidget(self.more)
         self.row.addStretch()
 
-    def add_group(self, frame, label, icons, pinned):
+    def add_group(self, key, frame, label, icons, featured, protected):
+        group = self.preferences.GetGroup(key)
+        for command, icon in icons.items():
+            icon.hide()
+            self._bind_pin(icon, group, 'Command_' + command, command in featured, command == 'finish_sketch')
+        self._bind_pin(label, group, 'Group', False, protected)
+        self.pin_actions[label.menu().menuAction()] = (group, 'Group', False, protected)
         self.row.insertWidget(len(self.groups), frame)
-        self.groups.append((frame, label, icons, pinned))
+        self.groups.append((frame, label, icons, featured, group, protected))
+
+    def _bind_pin(self, widget, preferences, key, default, protected):
+        widget.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        widget.customContextMenuRequested.connect(
+            lambda pos: self._show_pin(widget.mapToGlobal(pos), preferences, key, default, protected))
+
+    def register_commands(self, menu, group_key, actions, featured):
+        preferences = self.preferences.GetGroup(group_key)
+
+        def context(action, position):
+            key = actions.get(action)
+            if key:
+                return self._show_pin(position, preferences, 'Command_' + key,
+                                      key in featured, key == 'finish_sketch')
+            return False
+
+        menu.pin_menu = context
+
+    def _menu_pin(self, action, position):
+        target = self.pin_actions.get(action)
+        return self._show_pin(position, *target) if target else False
+
+    def _show_pin(self, position, preferences, key, default, protected):
+        if protected:
+            return False
+        pinned = preferences.GetBool(key, default)
+        menu = W.QMenu(self)
+        toggle = menu.addAction(tr('リボンからピン留めを外す', 'Unpin from ribbon') if pinned
+                                else tr('リボンにピン留め', 'Pin to ribbon'))
+        selected = menu.exec(position) == toggle
+        menu.deleteLater()
+        if selected:
+            preferences.SetBool(key, not pinned)
+            App.saveParameter()
+            self.reflow()
+        return True
 
     def minimumSizeHint(self):
         return QtCore.QSize(0, 0)
@@ -65,43 +123,81 @@ class RibbonPage(W.QWidget):
         self.reflow()
 
     def reflow(self):
-        # All group menus get their full text before any group gets a second icon.
-        widths = []
-        for frame, label, icons, _ in self.groups:
-            margins = frame.layout().contentsMargins()
-            border = frame.contentsMargins()
-            icon_width = icons[0].width()
-            label_width = label.sizeHint().width()
-            widths.append([margins.left() + margins.right() + border.left() + border.right() +
-                           max(label_width, n * icon_width + n - 1)
-                           for n in range(1, len(icons) + 1)])
-        counts = [1] * len(widths)
         gap = self.row.spacing()
-        available = self.width() - sum(w[0] + gap for w in widths)
+        available = self.width()
+        groups = []
+        for frame, label, icons, featured, preferences, protected in self.groups:
+            margins = frame.layout().contentsMargins()
+            borders = frame.contentsMargins()
+            padding = margins.left() + margins.right() + borders.left() + borders.right()
+            caption = max(80, label.sizeHint().width())
+            keys = dict.fromkeys((*featured, *icons))
+            commands = [icons[key] for key in keys
+                        if icons[key].defaultAction().isVisible()
+                        and preferences.GetBool('Command_' + key, key in featured)]
+            commands.sort(key=lambda icon: not preferences.GetBool(
+                'Command_' + icon.property('FluxCommandKey'), False))
+            groups.append({'padding': padding, 'caption': caption, 'commands': commands,
+                           'selected': [], 'visible': True, 'protected': protected,
+                           'pinned': preferences.GetBool('Group', False), 'width': caption + padding})
+        available -= sum(group['width'] + gap for group in groups)
         if available < 0:
             available -= self.more.sizeHint().width() + gap
-            for i in reversed(range(len(counts))):
+            for group in sorted(reversed(groups), key=lambda g: g['pinned']):
                 if available >= 0:
                     break
-                if not self.groups[i][3]:
-                    counts[i] = 0
-                    available += widths[i][0] + gap
-        for n in range(1, max(map(len, widths), default=0)):
-            for i, group_widths in enumerate(widths):
-                if counts[i] == n and len(group_widths) > n:
-                    cost = group_widths[n] - group_widths[n - 1]
+                if not group['protected']:
+                    group['visible'] = False
+                    available += group['width'] + gap
+
+        for rank in range(max((len(group['commands']) for group in groups), default=0)):
+            for group in groups:
+                if not group['visible'] or len(group['selected']) != rank or rank >= len(group['commands']):
+                    continue
+                width = group['padding'] + max(group['caption'], 37 * (rank + 1) - 1)
+                cost = width - group['width']
+                if cost <= available:
+                    group['selected'].append((group['commands'][rank], 36))
+                    group['width'] = width
+                    available -= cost
+
+        if self.width() >= 1120:
+            for group in groups:
+                used = sum(width for _, width in group['selected']) + max(0, len(group['selected']) - 1)
+                for index, (icon, old_width) in enumerate(group['selected']):
+                    text = icon.defaultAction().text().replace('&', '').rstrip('…')
+                    width = min(96, 37 + icon.fontMetrics().horizontalAdvance(text))
+                    content = used + width - old_width
+                    frame_width = group['padding'] + max(group['caption'], content)
+                    cost = frame_width - group['width']
                     if cost <= available:
-                        counts[i] += 1
+                        group['selected'][index] = (icon, width)
+                        group['width'] = frame_width
                         available -= cost
+                        used = content
+
         hidden = []
-        for (frame, label, icons, _), count, sizes in zip(self.groups, counts, widths):
-            frame.setVisible(count > 0)
-            if count:
-                frame.setFixedWidth(sizes[count - 1])
+        for (frame, label, icons, _, _, _), group in zip(self.groups, groups):
+            frame.setVisible(group['visible'])
+            if group['visible']:
+                frame.setFixedWidth(group['width'])
             else:
                 hidden.append(label.menu().menuAction())
-            for i, icon in enumerate(icons):
-                icon.setVisible(i < count)
+            selected = group['selected']
+            layout = frame.layout().itemAt(0).layout()
+            for index, (icon, width) in enumerate(selected):
+                layout.removeWidget(icon)
+                layout.insertWidget(index, icon)
+                icon.setFixedWidth(width)
+                if width > 36:
+                    full = icon.defaultAction().text().replace('&', '').rstrip('…')
+                    icon.setText(icon.fontMetrics().elidedText(full, QtCore.Qt.ElideRight, width - 37))
+                    icon.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
+                else:
+                    icon.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly)
+            visible = {icon for icon, _ in selected}
+            for icon in icons.values():
+                icon.setVisible(icon in visible)
         menu = self.more.menu()
         if menu.actions() != hidden:
             menu.clear()
