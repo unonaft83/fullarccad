@@ -1,0 +1,221 @@
+"""Exercise Circular Pattern of a Cut in an isolated FullArcCAD GUI profile."""
+from math import cos, isclose, pi, radians, sin
+import os
+from pathlib import Path
+import traceback
+
+import FreeCAD as App
+import FreeCADGui as Gui
+import Part
+from PySide import QtCore
+
+
+def circle(doc, radius, x=0, z=0):
+    sketch = doc.addObject("Sketcher::SketchObject", "Profile")
+    sketch.Placement.Base = App.Vector(0, 0, z)
+    sketch.addGeometry(Part.Circle(App.Vector(x, 0, 0), App.Vector(0, 0, 1), radius), False)
+    doc.recompute()
+    return sketch
+
+
+def cut_seed(doc, target, radius, pitch_radius):
+    import model_extents
+
+    sketch = circle(doc, radius, pitch_radius, -1)
+    sketch.Label = "First bolt-hole profile"
+    seed, = model_extents.create(doc, sketch, [0], operation="cut", target=target,
+                                 extent="through", direction="forward", distance=1, second=1)
+    seed.Label = "First bolt-hole cut"
+    return seed
+
+
+def history_item(workspace, obj):
+    workspace.refresh()
+    item, = [workspace.list.item(i) for i in range(workspace.list.count())
+             if workspace.list.item(i).data(QtCore.Qt.UserRole) == obj.Name]
+    return item
+
+
+def apply_pattern(panel):
+    panel.update_preview()
+    assert panel.valid, panel.status.text()
+    panel.accept_button.click()
+    assert not panel.active, panel.status.text()
+    result, = Gui.Selection.getSelection()
+    return result
+
+
+def run_panel(workspace, seed, target, mode, count, angle=360, reverse=False, omit=""):
+    Gui.Selection.clearSelection()
+    workspace.list.setCurrentItem(history_item(workspace, seed))
+    assert Gui.Selection.getSelection() == [seed]
+    workspace.ribbon_actions["circular_pattern"].trigger()
+    panel = workspace.features
+    assert panel.active and panel.operation_seed == seed
+    assert panel.operation_mode.currentData() == "feature"
+    target_index = panel.operation_target.findData(target.Name)
+    assert target_index >= 0
+    panel.operation_target.setCurrentIndex(target_index)
+    panel.operation_compute.setCurrentIndex(panel.operation_compute.findData(mode))
+    panel.axis.setCurrentText("Z")
+    panel.angle.setValue(angle)
+    panel.count.setValue(count)
+    panel.reverse.setCurrentIndex(int(reverse))
+    panel.circular_omissions.setText(omit)
+    result = apply_pattern(panel)
+    assert result.Seed == seed and result.FluxBodySource == target
+    assert result.Compute == mode and result.NumberPolar == count
+    return result
+
+
+def control_flange(workspace, directory):
+    import export_tools
+    import model
+
+    doc = App.newDocument("OperationPatternFlange")
+    doc.UndoMode = 1
+    rim = circle(doc, 40)
+    rim.Label = "Flange profile Ø80"
+    disc = model.create_extrusion(doc, rim, 0, 8)
+    disc.Label = "Early disc thickness"
+    boss = circle(doc, 18, z=8)
+    boss.Label = "Boss profile Ø36"
+    boss.setExpression("Placement.Base.z", disc.Name+".LengthFwd")
+    doc.recompute()
+    raised = model.create_extrusion(doc, boss, 0, 12, operation="join", target=disc)
+    raised.Label = "Boss height 12"
+    bore = circle(doc, 10, z=-1)
+    bore.Label = "Axle bore profile Ø20"
+    bored = model.create_extrusion(doc, bore, 0, 30, operation="cut", target=raised)
+    bored.Label = "Axle through bore"
+    seed = cut_seed(doc, bored, 3, 30)
+    edge, = [
+        "Edge%d" % i for i, item in enumerate(seed.Shape.Edges, 1)
+        if isinstance(item.Curve, Part.Circle) and isclose(item.Curve.Radius, 18)
+        and isclose(item.Curve.Location.z, 20)
+    ]
+    chamfer = model.chamfer(doc, seed, [edge], 1)
+    chamfer.Label = "Upper boss chamfer 1 mm"
+    before = len(doc.Objects)
+    pattern = run_panel(workspace, seed, chamfer, "identical", 4)
+    assert len(doc.Objects) == before+1
+    name = pattern.Name
+    expected = pattern.Shape.Volume
+    Gui.Selection.clearSelection()
+    doc.undo()
+    doc.recompute()
+    assert doc.getObject(name) is None and chamfer.Visibility
+    doc.redo()
+    doc.recompute()
+    pattern = doc.getObject(name)
+    assert pattern and not chamfer.Visibility and isclose(pattern.Shape.Volume, expected, abs_tol=1e-7)
+    pattern.Label = "Four bolt-hole operations, PCD 60"
+
+    def check(shape, thickness, count=4):
+        assert shape.isValid() and len(shape.Solids) == 1 and shape.Solids[0].isClosed()
+        assert isclose(shape.Volume, pi*((1500-9*count)*thickness+2688-53/3), abs_tol=1e-5), shape.Volume
+        bb = shape.optimalBoundingBox(False, False)
+        assert all(isclose(a,b,abs_tol=1e-7) for a,b in
+                   zip((bb.XLength,bb.YLength,bb.ZLength), (80,80,thickness+12)))
+        for i in range(count):
+            angle = i*2*pi/count
+            cutter = Part.makeCylinder(2.999,thickness+.2,App.Vector(30*cos(angle),30*sin(angle),-.1))
+            assert shape.common(cutter).Volume < 1e-7
+        assert shape.common(Part.makeCylinder(9.999,thickness+12.2,App.Vector(0,0,-.1))).Volume < 1e-7
+
+    def edit(pattern, mode, count):
+        workspace.list.itemDoubleClicked.emit(history_item(workspace, pattern))
+        panel = workspace.features
+        assert panel.active and panel.existing == pattern
+        panel.operation_compute.setCurrentIndex(panel.operation_compute.findData(mode))
+        panel.count.setValue(count)
+        edited = apply_pattern(panel)
+        assert edited == pattern and edited.Compute == mode and edited.NumberPolar == count
+        return edited
+
+    for mode in ("identical","adjust"):
+        if pattern.Compute != mode:
+            pattern = edit(pattern, mode, 4)
+        for thickness in (8,10,8):
+            disc.LengthFwd = thickness
+            doc.recompute()
+            check(pattern.Shape, thickness)
+    pattern = edit(pattern, "identical", 4)
+    Gui.Selection.clearSelection()
+    view = Gui.activeDocument().activeView()
+    view.viewAxonometric()
+    view.fitAll()
+    pattern.ViewObject.ShapeColor = (.42,.57,.69)
+    doc.saveAs(str(directory/"flange.FCStd"))
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(str(directory/"flange.FCStd"))
+    pattern = doc.getObject(name)
+    assert pattern.NumberPolar == 4 and pattern.Compute == "identical"
+    assert pattern.Seed.Label == "First bolt-hole cut"
+    assert pattern.FluxBodySource.Label == "Upper boss chamfer 1 mm"
+    for obj in doc.Objects:
+        obj.touch()
+    doc.recompute()
+    check(pattern.Shape, 8)
+    pattern = edit(pattern, "identical", 6)
+    check(pattern.Shape, 8, count=6)
+    pattern = edit(pattern, "identical", 4)
+    check(pattern.Shape, 8)
+    export_tools.export_step([pattern], str(directory/"flange.step"))
+    imported = Part.read(str(directory/"flange.step"))
+    check(imported, 8)
+    fusion = Part.read(str(repo/"docs/benchmarks/flange/fusion/flange.step"))
+    assert imported.cut(fusion).Volume < 1e-5 and fusion.cut(imported).Volume < 1e-5
+    App.closeDocument(doc.Name)
+
+
+def stepped_target(workspace):
+    for mode in ("identical", "adjust"):
+        doc = App.newDocument("SteppedPattern")
+        target = doc.addObject("Part::Feature", "SteppedPlate")
+        lower = Part.makeCylinder(40, 8)
+        upper = Part.makeBox(40, 80, 4, App.Vector(-40, -40, 8))
+        upper = upper.common(Part.makeCylinder(40, 4, App.Vector(0, 0, 8)))
+        target.Shape = lower.fuse(upper).removeSplitter()
+        doc.recompute()
+        seed = cut_seed(doc, target, 3, 30)
+        pattern = run_panel(workspace, seed, seed, mode, 4, angle=180, reverse=True, omit="2")
+        shape = pattern.Shape
+        assert shape.isValid() and len(shape.Solids) == 1
+
+        def material(angle, z):
+            angle = radians(angle)
+            return shape.isInside(App.Vector(30*cos(angle),30*sin(angle),z), 1e-7, False)
+
+        assert not material(0,4) and material(-60,4)
+        assert not material(-120,4) and not material(-180,4)
+        assert material(60,4)
+        assert material(-120,10) == (mode=="identical")
+        assert material(-180,10) == (mode=="identical")
+        depth = 8 if mode=="identical" else 12
+        assert isclose(target.Shape.Volume-shape.Volume, pi*9*(8+2*depth), abs_tol=1e-5)
+        App.closeDocument(doc.Name)
+
+
+def run():
+    try:
+        Gui.activateWorkbench("FullArcCADWorkbench")
+        workspace = Gui.fluxcad_workspace
+        directory = profile/"operation-pattern"
+        directory.mkdir(exist_ok=True)
+        control_flange(workspace, directory)
+        stepped_target(workspace)
+        result = "PASS Operation pattern FreeCAD " + ".".join(App.Version()[:3])
+    except Exception:
+        result = traceback.format_exc()
+    (profile/"result.txt").write_text(result, encoding="utf-8")
+    for name in list(App.listDocuments()):
+        App.closeDocument(name)
+    QtCore.QCoreApplication.quit()
+
+
+repo = Path(__file__).resolve().parents[1]
+profile = Path(os.environ["FULLARCCAD_TEST_DIR"]).resolve()
+if Path(App.ConfigGet("UserParameter")).resolve() != profile/"user.cfg":
+    raise RuntimeError("Run this macro in an isolated FullArcCAD GUI profile")
+QtCore.QTimer.singleShot(0, run)

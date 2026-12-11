@@ -28,6 +28,8 @@ FullArcCAD follows the FreeCAD language by default. Choose a workbench language 
 
 ## Everyday workflows
 
+Select an **Extrude Cut** or **Hole** in history and open **Create → Circular Pattern**. Quantity includes the original. On a stepped plate, **Identical** repeats the material removed by the seed. **Adjust** carries a through cut across the full local thickness. Double-click the pattern in history to edit it. [Ø80 flange example](docs/benchmarks/flange/operation-pattern)
+
 - Right-click a sketch in the browser and choose a **Dependent operation** to reveal it in history. Right-click a history entry to inspect read-only outlines of its inputs and result. Use **⚠** to locate the first recompute error.
 - Right-click a command in a group menu and choose **Pin to ribbon**. Wide windows show labels alongside icons and pins persist across restarts.
 - **Cut** previews the retained target in blue and removed material in orange. An arrow indicates direction and a teal outline marks the end.

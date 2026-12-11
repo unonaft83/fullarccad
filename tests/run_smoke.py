@@ -48,7 +48,8 @@ def main():
                 subprocess.run(command[:-1] + [str(setup)], env=env, timeout=90, check=True)
                 if not (profile / "install-ok").exists():
                     raise RuntimeError("Installer check failed")
-            for name in ("workspace_smoke.FCMacro", "cut_preview_smoke.FCMacro"):
+            for name in ("workspace_smoke.FCMacro", "cut_preview_smoke.FCMacro",
+                         "operation_pattern_smoke.FCMacro", "pattern_references.FCMacro"):
                 report = profile / "result.txt"
                 report.unlink(missing_ok=True)
                 process = subprocess.run(command[:-1] + [str(root / "tests" / name)], env=env, timeout=150)
@@ -56,7 +57,13 @@ def main():
                 if process.returncode or not result.startswith("PASS "):
                     raise RuntimeError(f"FreeCAD exited with {process.returncode}\n{result}")
                 messages = log.read_text(encoding="utf-8", errors="replace")
-                if "Traceback (most recent call last)" in messages or "Failed to disconnect" in messages:
+                tracebacks = messages.split("Traceback (most recent call last)")[1:]
+                if name == "pattern_references.FCMacro" and len(tracebacks) == 1:
+                    # This regression deliberately unlinks the planar end of an existing extrusion.
+                    error = tracebacks[0].split("<class 'ValueError'>:", 1)[0]
+                    if 'model_extents.py' in error and "'Select the end face.'" in error:
+                        tracebacks = []
+                if tracebacks or "Failed to disconnect" in messages:
                     raise RuntimeError("FreeCAD reported a Python callback error")
                 print(result)
         except (RuntimeError, subprocess.TimeoutExpired):

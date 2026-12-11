@@ -339,10 +339,12 @@ def feature_kind(obj):
     if getattr(obj,'FluxRevolution',False):return 'revolve'
     if getattr(obj,'FluxMirror',False):return 'mirror'
     if getattr(obj,'FluxShell',False):return 'shell'
+    if getattr(obj,'FluxOperationPattern',False):return 'circular'
     return getattr(obj,'FluxPattern','')
 
 
 def feature_source(obj):
+    if getattr(obj,'FluxOperationPattern',False):return obj.Seed
     kind = feature_kind(obj)
     if kind=='hole':return obj.Tool.Support[0]
     if kind=='plane':return obj
@@ -353,6 +355,9 @@ def feature_source(obj):
 
 
 def settings(obj):
+    if getattr(obj,'FluxOperationPattern',False):
+        import model_operation_pattern
+        return model_operation_pattern.settings(obj)
     if getattr(obj,'FluxCircularOmission',False):
         import model_omitted_circular_pattern
         return model_omitted_circular_pattern.settings(obj)

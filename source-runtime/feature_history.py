@@ -23,6 +23,8 @@ def related(obj, direction, entries):
 
 
 def error_reason(obj):
+    if getattr(obj, 'FluxOperationPattern', False) and obj.Error:
+        return obj.Error
     if not obj.isValid():
         return obj.getStatusString() or tr('Recompute failed')
     return getattr(obj, 'AssemblyError', '') or ''

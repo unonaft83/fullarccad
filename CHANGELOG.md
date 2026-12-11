@@ -1,5 +1,11 @@
 # История выпусков · Changelog
 
+## 0.2.311 · 2026-12-11
+
+В истории выберите **Вырез** или **Отверстие**, затем **Создать → Круговой массив**. Режим **Идентично** копирует снятый материал. **Пересчитывать на месте** учитывает толщину тела и выбранную плоскость окончания. Двойной щелчок по массиву открывает его параметры. [Контрольный фланец и сценарий проверки](https://github.com/unonaft83/fullarccad/tree/main/docs/benchmarks/flange/operation-pattern)
+
+Select an **Extrude Cut** or **Hole** in history, then choose **Create → Circular Pattern**. **Identical** repeats the removed material. **Adjust** evaluates each instance against the target body and the referenced end plane. Double-click the pattern to edit its parameters. [Addon Manager branch](https://github.com/unonaft83/fullarccad/tree/codex/addon-manager)
+
 ## 0.2.310 · 2026-12-11
 
 История показывает связи операций и первую ошибку пересчёта. Просмотр контура по шагам сохраняет видимость модели. Основные инструменты переведены на русский, поиск понимает названия команд на русском и английском. Лента сохраняет закрепления. Вырез показывает удаляемый материал, направление и конечный контур. Локальная панель проектов открывает резервные версии отдельными копиями.

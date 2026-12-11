@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 import traceback
+from xml.etree import ElementTree
 import FreeCAD as App
 from PySide import QtCore
 
@@ -23,6 +24,9 @@ def install():
         assert installer.run()
         installed = Path(installer.installation_path) / addon.name
         assert (installed / 'source-runtime/workbench_entry.py').is_file()
+        expected = Path(__file__).resolve().parents[1] / 'package.xml'
+        assert (ElementTree.parse(installed / 'package.xml').findtext('{*}version') ==
+                ElementTree.parse(expected).findtext('{*}version'))
         assert not list(installed.rglob('*.FCMacro'))
         assert not list(Path(installer.macro_installation_path).glob('*.FCMacro'))
         assert InstallationManifest().contains(addon.name)

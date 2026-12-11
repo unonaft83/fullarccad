@@ -163,15 +163,16 @@ def through_extent(source, center, a, b, normal, through, depth, stable_frame=Tr
 
 
 def tool_shape(source, face_name, u=0, v=0, diameter=8, depth=10, through=True,
-               kind='simple', head_diameter=14, head_depth=3, angle=90, stable_frame=True, **thread_values):
+               kind='simple', head_diameter=14, head_depth=3, angle=90, stable_frame=True,
+               *, frame=None, target=None, **thread_values):
     if not all(math.isfinite(x) for x in (u,v,diameter,depth)) or diameter <= 0 or depth <= 0:
         raise ValueError(tr('直径・深さには0より大きい数値を指定してください。', 'Diameter and depth must be positive finite numbers.'))
     recess = recess_depth(kind, diameter, head_diameter, head_depth, angle)
     if not through and recess >= depth:
         raise ValueError(tr('穴全体の深さを、ザグリ・皿穴部分の深さより大きくしてください。',
                             'Total hole depth must be greater than the counterbore or countersink depth.'))
-    center, a, b, normal = placement_frame(source, face_name, u, v, stable_frame=stable_frame)
-    depth, epsilon = through_extent(source, center, a, b, normal, through, depth, stable_frame)
+    center, a, b, normal = frame or placement_frame(source, face_name, u, v, stable_frame=stable_frame)
+    depth, epsilon = through_extent(target if target is not None else source, center, a, b, normal, through, depth, stable_frame)
     start = center+normal*epsilon
     if kind=='threaded':
         values=dict(threads.DEFAULTS,**thread_values)
