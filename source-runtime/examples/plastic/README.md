@@ -1,5 +1,9 @@
 # 樹脂ケースの編集から出力まで
 
+[English](README-en.md) · [Deutsch](README-de.md) · [Español](README-es.md) · [Français](README-fr.md) · [Italiano](README-it.md) · [한국어](README-ko.md) · [Português](README-pt-BR.md) · [简体中文](README-zh-CN.md) · [繁體中文](README-zh-TW.md)
+
+[Drafted-enclosure.FCStd](Drafted-enclosure.FCStd) · [Gusset-enclosure.FCStd](Gusset-enclosure.FCStd) · [Instanced-enclosures.FCStd](Instanced-enclosures.FCStd) · [Parametric-enclosure.FCStd](Parametric-enclosure.FCStd) · [Snap-hook.FCStd](Snap-hook.FCStd) · [Tapered-rib-demo.FCStd](Tapered-rib-demo.FCStd)
+
 FullArcCADを起動してから使用例を開き、名前を付けて作業用コピーを保存してください。
 
 | 使用例 | 確認できる内容 |

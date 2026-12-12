@@ -1,5 +1,9 @@
 # 数値楕円の編集例
 
+[English](README-en.md) · [Deutsch](README-de.md) · [Español](README-es.md) · [Français](README-fr.md) · [Italiano](README-it.md) · [한국어](README-ko.md) · [Português](README-pt-BR.md) · [简体中文](README-zh-CN.md) · [繁體中文](README-zh-TW.md)
+
+[Positioned-ellipses-demo.FCStd](Positioned-ellipses-demo.FCStd)
+
 FullArcCADを起動してから `Positioned-ellipses-demo.FCStd` を開き、まず「名前を付けて保存」で作業用コピーを作ります。
 
 この例は横幅40 mm・縦高さ20 mmの楕円を2つ、厚さ8 mmで押し出しています。中心は初期状態でXが−35/+35 mm、Yが10 mmです。
