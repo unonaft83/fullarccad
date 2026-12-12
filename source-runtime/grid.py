@@ -138,10 +138,11 @@ class Grid:
                 graph.insertChild(switch,min(index,graph.getNumChildren()))
 
     @staticmethod
-    def lines(points, color, width=1):
+    def lines(points, color, width=1, transparency=0):
         group = coin.SoSeparator()
-        material = coin.SoBaseColor()
-        material.rgb = color
+        material = coin.SoMaterial()
+        material.diffuseColor = color
+        material.transparency = transparency
         group.addChild(material)
         style = coin.SoDrawStyle()
         style.lineWidth = width
@@ -260,8 +261,8 @@ class Grid:
                 x,y = (cx+i)*display_step,(cy+i)*display_step
                 (major if (cx+i)%5 == 0 else minor).extend([(x,y0,z),(x,y1,z)])
                 (major if (cy+i)%5 == 0 else minor).extend([(x0,y,z),(x1,y,z)])
-            group.addChild(self.lines(minor,(0.76,0.78,0.80)))
-            group.addChild(self.lines(major,(0.59,0.63,0.67)))
+            group.addChild(self.lines(minor,(0.58,0.63,0.68),transparency=0.73))
+            group.addChild(self.lines(major,(0.58,0.63,0.68),transparency=0.49))
             if y0 <= 0 <= y1:
                 group.addChild(self.lines([(x0,0,z),(x1,0,z)],(0.78,0.29,0.26),1.5))
             if x0 <= 0 <= x1:

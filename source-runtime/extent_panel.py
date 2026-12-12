@@ -12,10 +12,18 @@ import browser
 
 class ExtentPanel(FloatingPanel):
     layout_key='ExtrudePanel'
-    preferred_height=760
+    @property
+    def preferred_height(self):
+        margins = self.expanded_margins
+        width = min(310, self.ws.main.width()) - margins.left() - margins.right()
+        form = self.scroll.widget().layout()
+        content = form.totalHeightForWidth(width) if form.hasHeightForWidth() else form.sizeHint().height()
+        return (margins.top() + margins.bottom() + self.header.height() + content
+                + self.accept_button.sizeHint().height() + 2 * self.expanded_spacing + 4)
 
     def build_fields(self,form):
         super().build_fields(form)
+        self.form = form
         self.extent=W.QComboBox()
         for title,key in ((tr('距離','Distance'),'distance'),(tr('面まで（平面）','To Face (Plane)'),'face'),
                           (tr('貫通','Through All'),'through')):self.extent.addItem(title,key)
@@ -24,10 +32,16 @@ class ExtentPanel(FloatingPanel):
         self.start_offset_label=W.QLabel(tr('開始オフセット','Start Offset'))
         self.start_offset.setToolTip(tr('0はスケッチ面。正は片側方向、負はその反対に開始面を移動します。方向を切り替えても開始位置は変わりません。',
                                        'Zero starts at the sketch. Positive moves the start along the sketch forward normal; negative moves it backward. Changing Direction keeps the same start plane.'))
-        form.insertRow(3,self.start_offset_label,self.start_offset)
+        self.advanced = W.QToolButton()
+        self.advanced.setText(tr('オフセットと勾配', 'Offsets and taper'))
+        self.advanced.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
+        self.advanced.setCheckable(True)
+        self.advanced.toggled.connect(self.show_advanced)
+        form.addRow(self.advanced)
+        form.addRow(self.start_offset_label,self.start_offset)
         self.offset_note=W.QLabel(tr('＋は片側方向、−はその反対へ。距離・対称・勾配の基準もこの開始面です。',
                                      'Positive shifts forward; negative shifts backward. Length, symmetry and taper use this start plane.'))
-        self.offset_note.setWordWrap(True);form.insertRow(4,self.offset_note)
+        self.offset_note.setWordWrap(True);form.addRow(self.offset_note)
         self.taper=W.QDoubleSpinBox();self.taper_second=W.QDoubleSpinBox()
         for field in (self.taper,self.taper_second):
             field.setRange(-89,89);field.setDecimals(3);field.setSuffix('°');field.setKeyboardTracking(False)
@@ -83,6 +97,7 @@ class ExtentPanel(FloatingPanel):
         self.taper.setValue(0);self.taper_second.setValue(0)
         self.start_offset.setValue(0)
         self.end_offset.setValue(0)
+        self.advanced.setChecked(False)
         if not existing:
             self.heading.setText(tr('押し出し','Extrude'))
             super().start(sketch,regions,index)
@@ -108,6 +123,9 @@ class ExtentPanel(FloatingPanel):
         self.taper.setValue(values['taper']);self.taper_second.setValue(values['taper_second'])
         self.start_offset.setValue(values['start_offset'])
         self.end_offset.setValue(values['end_offset'])
+        self.advanced.setChecked(any(values[key] for key in ('start_offset','end_offset','taper','taper_second'))
+                                 or any(not field.isEnabled() for field in
+                                        (self.start_offset,self.end_offset,self.taper,self.taper_second)))
         self.remember_dimensions(values)
         self.ws.region_picker.ticket+=1;self.ws.region_picker.clear()
         self.active=True;self.panel.show();self.update_preview();self.position()
@@ -128,18 +146,16 @@ class ExtentPanel(FloatingPanel):
 
     def update_fields(self,values):
         mode=values['extent'];two=mode=='distance' and values['direction']=='two'
-        self.offset_note.setVisible(bool(values['start_offset']))
+        self.show_advanced()
+        row_height = max(self.profile.sizeHintForRow(0), self.profile.fontMetrics().height() + 4)
+        self.profile.setFixedHeight(min(4, max(1, self.profile.count())) * row_height
+                                    + 2 * self.profile.frameWidth())
         self.distance.setVisible(mode=='distance');self.distance_label.setVisible(mode=='distance')
         self.distance_label.setText(tr('全長') if values['direction']=='symmetric' else tr('距離'))
         self.second.setVisible(two);self.second_label.setVisible(two)
-        self.taper.setVisible(True);self.taper_label.setVisible(True)
-        self.taper_second.setVisible(two);self.taper_second_label.setVisible(two)
-        self.taper_note.setVisible(True)
-        self.taper_note.setText(tr('正の角度で先端を広げ、負の角度で狭めます。穴の内壁にも勾配が付きます。',
-                                   'Positive widens the end; negative narrows it. Hole walls are tapered too.'))
+        self.form.setRowVisible(self.target, values['operation'] != 'new')
         self.target.setEnabled(values['operation']!='new' and not self.existing)
         self.face_button.setVisible(mode=='face');self.face_label.setVisible(mode=='face')
-        self.end_offset.setVisible(mode=='face');self.end_offset_label.setVisible(mode=='face');self.end_offset_note.setVisible(mode=='face')
         self.face_button.setChecked(self.picking_face)
         self.face_label.setText(self.limit.Label+' / '+self.face_name if self.limit and self.limit.Document else tr('終点の面を選択してください。','Select the end face.'))
         self.direction.setItemText(2,tr('両方向','Both Directions') if mode=='through' else tr('対称（指定距離が全長）'))
@@ -153,6 +169,21 @@ class ExtentPanel(FloatingPanel):
                                     'Extrudes to the selected plane, extending it beyond the face boundary. Follows movement of that plane.') if mode=='face' else
                                  tr('対象ボディの厚さに合わせて切り抜きます。両方向は開始面の両側を貫通します。',
                                     'Cuts through the target thickness. Both Directions cuts on both sides of the start plane.'))
+
+    def show_advanced(self):
+        expanded = self.advanced.isChecked()
+        self.advanced.setArrowType(QtCore.Qt.DownArrow if expanded else QtCore.Qt.RightArrow)
+        self.form.setRowVisible(self.start_offset, expanded)
+        self.form.setRowVisible(self.taper, expanded)
+        self.offset_note.setVisible(expanded and bool(self.start_offset.value()))
+        self.taper_note.setVisible(expanded)
+        self.form.setRowVisible(self.taper_second, expanded and self.extent.currentData() == 'distance'
+                                and self.direction.currentData() == 'two')
+        end_offset = expanded and self.extent.currentData() == 'face'
+        self.form.setRowVisible(self.end_offset, end_offset)
+        self.end_offset_note.setVisible(end_offset)
+        if self.active:
+            self.position()
 
     def watches(self):
         values=self.parameters()

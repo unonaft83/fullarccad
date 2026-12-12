@@ -40,6 +40,11 @@ def check_cut_preview():
     Gui.Selection.addSelection(sketch)
     workspace.ribbon_actions["extrude"].trigger()
     panel = workspace.extrusion
+    assert not panel.target.isVisible() and not panel.start_offset.isVisible()
+    assert panel.profile.height() < 2 * panel.profile.sizeHintForRow(0)
+    panel.advanced.click()
+    assert panel.start_offset.isVisible() and panel.taper.isVisible()
+    panel.advanced.click()
     panel.operation.setCurrentIndex(panel.operation.findData("cut"))
     panel.target.setCurrentIndex(panel.target.findData(walls.Name))
 
@@ -54,6 +59,7 @@ def check_cut_preview():
     panel.distance.setValue(4)
     panel.update_preview()
     Gui.updateGui()
+    assert panel.target.isVisible() and not panel.taper.isVisible()
     for label in (panel.heading, panel.distance_label):
         assert label.palette().color(QtGui.QPalette.WindowText).name() == "#263440"
     check(-1, 3, 2, 8)
@@ -70,6 +76,8 @@ def check_cut_preview():
     panel.face_name, = ["Face%d" % i for i, face in enumerate(walls.Shape.Faces, 1)
                         if math.isclose(face.CenterOfMass.x, 2) and face.BoundBox.XLength < 1e-7]
     panel.picking_face = False
+    panel.advanced.click()
+    assert panel.end_offset.isVisible()
     panel.end_offset.setValue(.25)
     panel.update_preview()
     check(-1, 2.25, 2, 8)

@@ -161,20 +161,26 @@ class RibbonPage(W.QWidget):
                     group['width'] = width
                     available -= cost
 
-        if self.width() >= 1120:
+        # Give each group a chance to label its primary tool first. Qt's hint
+        # includes the active font, icon, stylesheet padding and platform style.
+        for rank in range(max((len(g['selected']) for g in groups), default=0)):
             for group in groups:
-                used = sum(width for _, width in group['selected']) + max(0, len(group['selected']) - 1)
-                for index, (icon, old_width) in enumerate(group['selected']):
-                    text = icon.defaultAction().text().replace('&', '').rstrip('…')
-                    width = min(96, 37 + icon.fontMetrics().horizontalAdvance(text))
-                    content = used + width - old_width
-                    frame_width = group['padding'] + max(group['caption'], content)
-                    cost = frame_width - group['width']
-                    if cost <= available:
-                        group['selected'][index] = (icon, width)
-                        group['width'] = frame_width
-                        available -= cost
-                        used = content
+                selected = group['selected']
+                if rank >= len(selected):
+                    continue
+                icon, old_width = selected[rank]
+                icon.setText(icon.defaultAction().text().replace('&', '').rstrip('…'))
+                icon.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
+                width = max(old_width + 1, icon.sizeHint().width())
+                content = sum(w for _, w in selected) + len(selected) - 1 + width - old_width
+                frame_width = group['padding'] + max(group['caption'], content)
+                cost = frame_width - group['width']
+                if cost <= available:
+                    selected[rank] = (icon, width)
+                    group['width'] = frame_width
+                    available -= cost
+                else:
+                    icon.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly)
 
         hidden = []
         for (frame, label, icons, _, _, _), group in zip(self.groups, groups):
@@ -189,12 +195,6 @@ class RibbonPage(W.QWidget):
                 layout.removeWidget(icon)
                 layout.insertWidget(index, icon)
                 icon.setFixedWidth(width)
-                if width > 36:
-                    full = icon.defaultAction().text().replace('&', '').rstrip('…')
-                    icon.setText(icon.fontMetrics().elidedText(full, QtCore.Qt.ElideRight, width - 37))
-                    icon.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
-                else:
-                    icon.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly)
             visible = {icon for icon, _ in selected}
             for icon in icons.values():
                 icon.setVisible(icon in visible)

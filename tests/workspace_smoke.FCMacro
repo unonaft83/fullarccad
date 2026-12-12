@@ -9,6 +9,7 @@ import traceback
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets as W
+from PySide6.QtTest import QTest
 
 
 def check_ribbon(workspace):
@@ -33,6 +34,9 @@ def check_ribbon(workspace):
                 for icon in icons.values():
                     if icon.isVisible():
                         assert not icon.icon().pixmap(24, 24).isNull(), icon.accessibleName()
+                        if icon.toolButtonStyle() == QtCore.Qt.ToolButtonTextBesideIcon:
+                            assert icon.text() == icon.defaultAction().text().replace('&', '').rstrip('…')
+                            assert icon.width() >= icon.sizeHint().width(), (width, icon.text())
             if key == "solid" and width in (1600, 1280):
                 assert not page.more.isVisible() and all(
                     icons[command].isVisible() for _, _, icons, featured, _, _ in page.groups
@@ -109,6 +113,22 @@ def check_workspace(profile):
     assert workspace.current_sketch() and workspace.toolbar.isVisible() and not workspace.restored
     finish = workspace.ribbon_stack.currentWidget().groups[-1]
     assert finish[5] and finish[0].isVisible() and finish[2]["finish_sketch"].isVisible()
+    palette = workspace.sketch_panel
+    workspace.ribbon_actions["line"].trigger()
+    QTest.qWait(400)
+    palette.refresh()
+    tasks = workspace.main.findChild(W.QDockWidget, "Tasks")
+    assert palette.dock.isVisible() and palette.dock.height() == 28 and not palette.scroll.isVisible()
+    assert palette.tasks_button.isVisible() and not tasks.isVisible()
+    palette.tasks_button.click()
+    QTest.qWait(400)
+    assert tasks.isVisible() and workspace.current_sketch(), (
+        tasks.isHidden(), tasks.parentWidget(), palette.tasks_button.isChecked(), palette.sketch_tasks())
+    palette.toggle()
+    assert palette.scroll.isVisible() and palette.dock.height() > 28
+    palette.toggle()
+    palette.tasks_button.click()
+    assert not tasks.isVisible()
     workspace.finish_sketch()
     Gui.updateGui()
     assert Gui.fluxcad_workspace is workspace and workspace.current_sketch() is None
@@ -188,6 +208,7 @@ def check_workspace(profile):
     russian = Gui.fluxcad_workspace
     assert i18n.language() == 'ru' and i18n.tr('展開') == 'Развёртка'
     assert russian.ribbon_actions['extrude'].text() == 'Выдавливание'
+    check_ribbon(russian)
     russian.ribbon_actions['search'].trigger()
     for term in ('выдавливание', 'Extrude'):
         russian.search_dialog.query.setText(term)
