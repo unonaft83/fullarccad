@@ -156,6 +156,9 @@ class Grid:
         return group
 
     def update(self):
+        if getattr(self, 'selecting_plane', False):
+            self.hide()
+            return
         doc = Gui.activeDocument()
         if not doc:
             self.active_sketch = None

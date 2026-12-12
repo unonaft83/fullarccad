@@ -1,5 +1,35 @@
 # История выпусков · Changelog
 
+## 0.2.312 · 2026-12-12
+
+### Установка
+
+Распакуйте [ZIP версии 0.2.312](https://github.com/unonaft83/fullarccad/releases/download/v0.2.312/FullArcCAD-0.2.312-FreeCAD-workbench.zip) целиком и откройте **Install-FullArcCAD.FCMacro** в FreeCAD 26.3. Подтвердите путь, перезапустите FreeCAD и выберите верстак **FullArcCAD**. При обновлении с прежнего ZIP установщик сохраняет копию в `FullArcCAD-backups` вашего профиля. [Контрольная сумма SHA-256](https://github.com/unonaft83/fullarccad/releases/download/v0.2.312/SHA256SUMS.txt)
+
+Для установки текущего выпуска через **Менеджер дополнений** укажите пользовательский репозиторий `https://github.com/unonaft83/fullarccad` и ветку `addon-manager`. [Инструкция по установке и откату](https://github.com/unonaft83/fullarccad/blob/v0.2.312/packaging/INSTALL.md)
+
+SHA-256 `ad6e63ed122dcd062f63a557c676d116f091b7d434835a33beb0b303afdbf4b7`
+
+### Журнал изменений
+
+- При создании эскиза выберите сетку XY, XZ, YZ или плоскую грань детали прямо в 3D-виде. Эскиз на грани сохраняет привязку при изменении размеров.
+- **Расчёт → Статический анализ** создаёт исследование FreeCAD FEM для одного тела. Панель задаёт упругие свойства, закрепление и силу, запускает Gmsh и CalculiX и показывает перемещения и напряжения.
+- Проекционные виды на чертеже A4 учитывают направление основного вида, включая вид сверху. Исправлено перекрытие кнопок ленты при масштабе 200%.
+
+### Installation
+
+Extract the complete [0.2.312 workbench ZIP](https://github.com/unonaft83/fullarccad/releases/download/v0.2.312/FullArcCAD-0.2.312-FreeCAD-workbench.zip) and open **Install-FullArcCAD.FCMacro** in FreeCAD 26.3. Confirm the location, restart FreeCAD and select the **FullArcCAD** workbench. When updating an older ZIP installation, the installer saves a copy under `FullArcCAD-backups` in your profile. [SHA-256 checksum](https://github.com/unonaft83/fullarccad/releases/download/v0.2.312/SHA256SUMS.txt)
+
+For the current release through **Addon Manager**, add the custom repository `https://github.com/unonaft83/fullarccad` with branch `addon-manager`. [Installation and rollback](https://github.com/unonaft83/fullarccad/blob/v0.2.312/packaging/INSTALL.md)
+
+SHA-256 `ad6e63ed122dcd062f63a557c676d116f091b7d434835a33beb0b303afdbf4b7`
+
+### Changelog
+
+- Start a sketch by clicking an XY, XZ or YZ grid or a planar face in the viewport. A face-attached sketch follows dimensional changes to its support.
+- **Simulation → Static analysis** creates a native FreeCAD FEM study for a single solid. Set elastic properties, a fixed face and a force, run Gmsh and CalculiX, then inspect displacement or von Mises stress.
+- Projected views on an A4 drawing follow the selected base orientation, including a top view. Ribbon buttons retain their spacing at 200% display scaling.
+
 ## 0.2.311 · 2026-12-11
 
 ### Установка

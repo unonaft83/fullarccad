@@ -17,7 +17,7 @@
 
 **Ручная установка.** В консоли Python FreeCAD выполните `App.getUserAppDataDir()`. Создайте в показанном каталоге папку `Mod`, если её ещё нет. Скопируйте туда папку `FullArcCAD` целиком. Получится `Mod/FullArcCAD/InitGui.py`.
 
-**Обновление и откат.** Закройте FreeCAD и переместите прежнюю папку `Mod/FullArcCAD` за пределы `Mod`. Установите новый выпуск. Для отката закройте FreeCAD, переместите новую папку из `Mod` и верните прежнюю на место. При установке через Git можно обновить чистую рабочую копию командой `git pull --ff-only` в её каталоге.
+**Обновление и откат.** Для обновления прежнего ZIP выполните макрос из нового архива. Он предложит сохранить старую папку в `FullArcCAD-backups` в вашем профиле и после установки покажет путь к копии. Перезапустите FreeCAD. Для отката закройте FreeCAD, переместите новую папку из `Mod` и верните сохранённую папку `FullArcCAD` на её место. Установки из Addon Manager обновляйте через менеджер дополнений.
 
 **Удаление.** Закройте FreeCAD и переместите `Mod/FullArcCAD` из профиля. Сохраните свои модели, если они лежат внутри этой папки.
 
@@ -38,6 +38,6 @@
 
 **Manual install.** Run `App.getUserAppDataDir()` in the FreeCAD Python console. Create a `Mod` folder in that directory if needed. Copy the entire `FullArcCAD` folder there so the entry point is `Mod/FullArcCAD/InitGui.py`.
 
-**Upgrade and rollback.** Close FreeCAD and move the previous `Mod/FullArcCAD` folder outside `Mod`. Install the new release. To roll back, close FreeCAD, move the new folder out and return the previous folder to its original location. For a clean Git installation, you can also run `git pull --ff-only` in the checkout.
+**Upgrade and rollback.** To update a ZIP installation, run the installer from the new archive. It offers to back up the existing folder under `FullArcCAD-backups` in your profile and shows the backup path after installation. Restart FreeCAD. To roll back, close FreeCAD, move the new folder out of `Mod` and return the saved `FullArcCAD` folder to its original location. Update Addon Manager installations through Addon Manager.
 
 **Uninstall.** Close FreeCAD and move `Mod/FullArcCAD` out of the profile. Keep any models you saved inside that folder.

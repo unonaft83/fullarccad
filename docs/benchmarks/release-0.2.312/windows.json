@@ -1,0 +1,30 @@
+[
+  {
+    "mesh_mm": 3,
+    "force_N": 10,
+    "end_nodes": 57,
+    "mean_tip_mm": 0.15895863157894735,
+    "max_mises_MPa": 23.848173634159075
+  },
+  {
+    "mesh_mm": 2,
+    "force_N": 10,
+    "end_nodes": 97,
+    "mean_tip_mm": 0.15908207216494846,
+    "max_mises_MPa": 23.61531258802365
+  },
+  {
+    "mesh_mm": 2,
+    "force_N": 20,
+    "end_nodes": 97,
+    "mean_tip_mm": 0.318164206185567,
+    "max_mises_MPa": 47.23072326942398
+  },
+  {
+    "mesh_mm": 2,
+    "force_N": 20,
+    "end_nodes": 97,
+    "mean_tip_mm": 0.318164206185567,
+    "max_mises_MPa": 47.23072326942398
+  }
+]

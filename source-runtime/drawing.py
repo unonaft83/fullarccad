@@ -248,12 +248,15 @@ def insert_view(ws,group=False,existing=None):
             v.Source=src;p.addView(v)
             if group:
                 v.ProjectionType=p.ProjectionType
-                for label in ('Front','Top','Right'):v.addProjection(label)
+                v.addProjection('Front')
         target=v.Anchor if group else v
         if directions.currentData()!='Current' and (not existing or directions.currentIndex()!=original_direction):
             _,_,vec,xdir=DIRECTIONS[directions.currentIndex()];target.Direction=App.Vector(*vec)
             if group:target.RotationVector=App.Vector(*xdir)
             else:target.XDirection=App.Vector(*xdir)
+        if group and not existing:
+            target.recompute()
+            for label in ('Top','Right'):v.addProjection(label)
         v.ScaleType='Page' if perpage.isChecked() else 'Custom'
         if not perpage.isChecked():v.Scale=spin_value(scale)
         v.X=spin_value(x);v.Y=spin_value(y)

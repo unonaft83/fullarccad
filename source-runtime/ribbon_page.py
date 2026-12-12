@@ -198,6 +198,9 @@ class RibbonPage(W.QWidget):
             visible = {icon for icon, _ in selected}
             for icon in icons.values():
                 icon.setVisible(icon in visible)
+            if group['visible']:
+                frame.layout().invalidate()
+                frame.layout().activate()
         menu = self.more.menu()
         if menu.actions() != hidden:
             menu.clear()

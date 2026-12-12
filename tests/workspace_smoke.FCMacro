@@ -28,7 +28,8 @@ def check_ribbon(workspace):
                     assert page.rect().contains(frame.geometry()), (width, label.text(), frame.geometry())
                     visible = sorted((b for b in icons.values() if b.isVisible()), key=lambda b: b.x())
                     assert all(frame.rect().contains(b.geometry()) for b in visible)
-                    assert all(a.geometry().right() < b.x() for a, b in zip(visible, visible[1:]))
+                    assert all(a.geometry().right() < b.x() for a, b in zip(visible, visible[1:])), (
+                        width, key, label.text(), [(b.text(), b.geometry().getRect()) for b in visible])
                 else:
                     assert label.menu().menuAction() in page.more.menu().actions()
                 for icon in icons.values():
@@ -109,6 +110,7 @@ def check_workspace(profile):
     doc.recompute()
     Gui.Selection.clearSelection()
     workspace.sketch()
+    workspace.plane_picker.choose("XY")
     Gui.updateGui()
     assert workspace.current_sketch() and workspace.toolbar.isVisible() and not workspace.restored
     finish = workspace.ribbon_stack.currentWidget().groups[-1]
@@ -175,6 +177,9 @@ def check_workspace(profile):
     projects.prefs.SetString('Folder', str(profile))
     projects.tabs.setCurrentIndex(0)
     projects.refresh()
+    matches = projects.files.findItems(target.name, QtCore.Qt.MatchExactly, 0)
+    assert len(matches) == 1
+    projects.files.setCurrentItem(matches[0])
     assert projects.isVisible() and projects.current() == target
     projects.toggle_pin()
     projects.tabs.setCurrentIndex(2)

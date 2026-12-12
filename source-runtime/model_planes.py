@@ -54,6 +54,31 @@ def sketch_on_grid(doc,placement):
     return obj
 
 
+def planar_face(obj, name):
+    if not obj or not name or not name.rsplit('.', 1)[-1].startswith('Face'):
+        return False
+    face = obj.getSubObject(name)
+    return isinstance(face, Part.Face) and face.findPlane() is not None
+
+
+def sketch_on_face(doc, obj, name):
+    if not planar_face(obj, name):
+        raise ValueError(tr("Select a flat face or an origin plane."))
+    container = obj.getParentGeoFeatureGroup()
+    if obj.isDerivedFrom('PartDesign::Body'):
+        container, obj = obj, obj.Tip
+    with model.transaction(doc, tr("Sketch on face")):
+        create = container.newObject if container else doc.addObject
+        sketch = create('Sketcher::SketchObject', 'Sketch')
+        sketch.Label = tr('スケッチ')
+        sketch.AttachmentSupport = [(obj, [name])]
+        sketch.MapMode = 'FlatFace'
+        doc.recompute()
+        if 'Invalid' in sketch.State:
+            raise ValueError(tr("Select a flat face or an origin plane."))
+    return sketch
+
+
 def sketch_on_plane(doc,plane):
     if not getattr(plane,'FluxPlane',False) or plane.Document!=doc:
         raise ValueError(tr('同じ文書内の構築平面を選択してください。'))

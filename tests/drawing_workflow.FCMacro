@@ -1,0 +1,129 @@
+"""Drive the FullArcCAD A4 drawing workflow and export the updated sheet."""
+import os
+from pathlib import Path
+import traceback
+from unittest.mock import patch
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore, QtWidgets as W
+from PySide6.QtTest import QTest
+
+profile = Path(os.environ["FULLARCCAD_TEST_DIR"])
+assert Path(App.ConfigGet("UserParameter")).resolve() == profile.resolve() / "user.cfg"
+
+
+def check():
+    import Part
+    App.ParamGet("User parameter:BaseApp/Preferences/FluxCAD").SetString(
+        "Language", os.environ.get("FULLARCCAD_TEST_LANGUAGE", "en"))
+    Gui.activateWorkbench("FullArcCADWorkbench")
+    ws = Gui.fluxcad_workspace
+    import drawing
+    output = Path(os.environ.get("FULLARCCAD_RC_OUTPUT", profile))
+    output.mkdir(exist_ok=True, parents=True)
+    doc = App.newDocument("DrawingPlate")
+    base = doc.addObject("Part::Box", "Plate")
+    base.Length, base.Width, base.Height = 50, 25, 6
+    bore = doc.addObject("Part::Cylinder", "Tool")
+    bore.Radius = 3
+    bore.Height = 6
+    bore.Placement = App.Placement(App.Vector(12, 12, 0), App.Rotation())
+    plate = doc.addObject("Part::Cut", "Mount")
+    plate.Base, plate.Tool = base, bore
+    base.Visibility = bore.Visibility = False
+    doc.recompute()
+    Gui.activeDocument().activeView().viewAxonometric()
+    Gui.activeDocument().activeView().fitAll()
+    next(a for a in ws.workspace_button.menu().actions() if a.objectName()=="FluxWorkspace_drawing").trigger()
+
+    def accept_dialog():
+        dialog = W.QApplication.activeModalWidget()
+        if not isinstance(dialog,W.QDialog):
+            return
+        orient = dialog.findChild(W.QComboBox, "viewDirection")
+        if orient:
+            orient.setCurrentIndex(orient.findData("Top"))
+        title = dialog.findChild(W.QLineEdit, "drawingTitle")
+        if title:
+            title.setText("Mounting plate")
+        dialog.accept()
+
+    def action(key):
+        return ws.ribbon_actions[key].trigger()
+
+    QtCore.QTimer.singleShot(120, accept_dialog)
+    action("drawing_new")
+    page = drawing.pages(doc)[0]
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(plate)
+    QtCore.QTimer.singleShot(120, accept_dialog)
+    action("drawing_projection")
+    group = next(o for o in doc.Objects if o.TypeId==drawing.GROUP)
+    view = group.Anchor
+    QTest.qWait(700)
+    normals = [v.Direction for v in group.Views]
+    assert len(normals) == 3 and all(abs(a.dot(b)) < 1e-6 for i,a in enumerate(normals) for b in normals[:i]), normals
+    edges = []
+    for i in range(150):
+        try:
+            edge = view.getEdgeByIndex(i)
+            if edge.isNull():
+                break
+        except (ValueError, RuntimeError, IndexError):
+            break
+        edges.append(edge)
+    linear = next(i for i,e in enumerate(edges) if abs(e.Length - 50) < .001)
+    circle = next(i for i,e in enumerate(edges) if isinstance(e.Curve, Part.Circle) and abs(e.Curve.Radius-3)<.001)
+    for key, idx, x, y in (("drawing_length", linear, 0, 20),("drawing_diameter",circle, -5, -20)):
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(doc.Name, view.Name, "Edge%d"%idx)
+        action(key)
+        Gui.updateGui()
+        if Gui.Control.activeDialog():
+            Gui.Control.activeTaskDialog().accept()
+        dims = [o for o in doc.Objects if o.TypeId=="TechDraw::DrawViewDimension"]
+        dim = dims[-1]
+        dim.X, dim.Y = x,y
+        doc.recompute()
+    base.Length, bore.Radius = 56, 4
+    doc.recompute()
+    QTest.qWait(500)
+    doc.saveAs(str(output/"Mount.FCStd"))
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(str(output/"Mount.FCStd"))
+    import Mesh
+    plate = doc.Mount
+    Gui.activateView("Gui::View3DInventor", True)
+    Gui.activeDocument().activeView().viewAxonometric()
+    Gui.activeDocument().activeView().fitAll()
+    Gui.activeDocument().activeView().saveImage(str(output/"mount.png"), 800, 500, "Current")
+    Mesh.export([plate], str(output/"mount.stl"))
+    Part.export([plate], str(output/"mount.step"))
+    restored = Part.read(str(output/"mount.step"))
+    assert len(restored.Solids) == 1 and restored.isValid()
+    assert abs(restored.Volume - plate.Shape.Volume) < .001
+    page = drawing.pages(doc)[0]
+    drawing.show(ws,page)
+    QTest.qWait(700)
+    dims = [o for o in doc.Objects if o.TypeId=="TechDraw::DrawViewDimension"]
+    values = sorted(round(d.Measurement,3) if hasattr(d,"Measurement") else round(d.getRawValue(),3) for d in dims)
+    assert values == [8,56], values
+    with patch.object(W.QFileDialog, "getSaveFileName", return_value=(str(output/"Mount.pdf"),"PDF")):
+        action("drawing_pdf")
+    assert (output/"Mount.pdf").stat().st_size > 1000
+    return values
+
+
+def run():
+    try:
+        result = "PASS Drawing " + str(check())
+    except Exception:
+        result = traceback.format_exc()
+    (profile/"result.txt").write_text(result,encoding="utf8")
+    for name in list(App.listDocuments()):
+        App.closeDocument(name)
+    QtCore.QCoreApplication.quit()
+
+
+QtCore.QTimer.singleShot(0,run)

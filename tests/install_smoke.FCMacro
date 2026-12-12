@@ -23,6 +23,15 @@ def check():
             runpy.run_path(str(installer), run_name="__main__")
             existing.assert_called_once()
             success.assert_called_once()
+        installed = Path(App.getUserAppDataDir()) / "Mod/FullArcCAD"
+        assert (installed / "package.xml").read_bytes() == (installer.parent / "FullArcCAD/package.xml").read_bytes()
+        previous = profile / "previous/FullArcCAD"
+        if previous.is_dir():
+            backups = list((installed.parent.parent / "FullArcCAD-backups").glob("*/FullArcCAD"))
+            assert len(backups) == 1
+            for file in previous.rglob("*"):
+                if file.is_file():
+                    assert file.read_bytes() == (backups[0] / file.relative_to(previous)).read_bytes()
         (profile / "install-ok").touch()
     finally:
         QtCore.QCoreApplication.quit()

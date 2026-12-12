@@ -129,6 +129,9 @@ QListWidget#FluxHistoryList {background:#f4f7fa;border:0;color:#304152;outline:0
 QListWidget#FluxHistoryList::item {padding:2px 6px;margin:1px;border:1px solid #d5dee7;border-radius:2px;font-size:11px;}
 QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;border:1px solid #34aa97;}
 ''')
+        from static_study import StudyObserver
+        self.study_observer = StudyObserver()
+        App.addDocumentObserver(self.study_observer)
         self.timer = QtCore.QTimer(self.main)
         self.timer.timeout.connect(__import__('builtins')._fullarc_qt_slot(self.refresh))
         self.timer.start(600)
@@ -151,6 +154,8 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
 
     def safe(self, callback):
         try:
+            if getattr(self, 'plane_picker', None):
+                self.plane_picker.close()
             if getattr(self,'native_task_opened',False) and Gui.Control.activeDialog() and not self.current_sketch() and callback!=self.leave:
                 raise ValueError(tr('開いているタスクを確定または閉じてから実行してください。',
                                     'Finish or close the current task before starting another tool.'))
@@ -245,6 +250,11 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         if getattr(self,'restored',False):
             return
         self.restored = True
+        if getattr(self, 'plane_picker', None):
+            self.plane_picker.close()
+        App.removeDocumentObserver(self.study_observer)
+        if getattr(self, 'static_panel', None):
+            self.static_panel.close()
         from product_brand import uninstall
         uninstall(self.main)
         self.native_fit_guard.close()
@@ -558,6 +568,11 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
 
     def refresh(self):
         doc = App.ActiveDocument
+        picker = getattr(self, 'plane_picker', None)
+        if picker and (doc != picker.doc or not picker.bar.isVisible()):
+            picker.close()
+        if getattr(self, 'static_panel', None):
+            self.static_panel.sync_document()
         self.drawing_scene.refresh()
         if Gui.activeDocument() and hasattr(Gui.activeDocument().activeView(),'getPage'):
             import drawing
@@ -831,24 +846,38 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         if self.current_sketch():
             raise ValueError(tr('先にスケッチ編集を終了してください。'))
         doc=self.doc()
-        selected=Gui.Selection.getSelection()
-        plane=selected[0] if len(selected)==1 and getattr(selected[0],'FluxPlane',False) else None
-        subelements=any(s.SubElementNames for s in Gui.Selection.getSelectionEx())
-        self.grid.update()
-        placement=App.Placement(self.grid.plane)
+        import model_planes
+        picks=Gui.Selection.getSelectionEx()
+        if len(picks)==1 and not choose_plane:
+            obj=picks[0].Object
+            if getattr(obj,'FluxPlane',False):
+                return self.begin_sketch(doc,obj=obj)
+            names=picks[0].SubElementNames
+            if len(names)==1 and model_planes.planar_face(obj,names[0]):
+                return self.begin_sketch(doc,obj=obj,face=names[0])
+        from sketch_plane_picker import PlanePicker
+        if getattr(self, 'plane_picker', None):
+            self.plane_picker.close()
+        Gui.activateView('Gui::View3DInventor',True)
+        self.plane_picker=PlanePicker(self,doc)
+
+    def begin_sketch(self,doc,plane=None,obj=None,face=None):
+        import model_planes
+        from sketch_plane_picker import PLANES
         with self.preserve_view():
             self.use_workbench('SketcherWorkbench')
             if plane:
-                import model_planes
-                sketch=model_planes.sketch_on_plane(doc,plane)
-                Gui.Selection.clearSelection();Gui.activeDocument().setEdit(sketch.Name)
-            elif subelements or choose_plane:
-                Gui.runCommand('Sketcher_NewSketch')
+                u,v,_=PLANES[plane]
+                rotation=App.Rotation(u,v,u.cross(v),'ZXY')
+                sketch=model_planes.sketch_on_grid(doc,App.Placement(App.Vector(),rotation))
+            elif face:
+                sketch=model_planes.sketch_on_face(doc,obj,face)
             else:
-                import model_planes
-                sketch=model_planes.sketch_on_grid(doc,placement)
-                Gui.Selection.clearSelection();Gui.activeDocument().setEdit(sketch.Name)
+                sketch=model_planes.sketch_on_plane(doc,obj)
+            Gui.Selection.clearSelection()
+            Gui.activeDocument().setEdit(sketch.Name)
             self.compact()
+        Gui.activeDocument().activeView().setCameraOrientation(sketch.getGlobalPlacement().Rotation.Q)
         self.refresh()
 
     def current_sketch(self):

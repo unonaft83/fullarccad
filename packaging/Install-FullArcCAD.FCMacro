@@ -1,6 +1,7 @@
 """Install the extracted release into the current FreeCAD profile."""
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
+from xml.etree import ElementTree
 import shutil
 
 import FreeCAD as App
@@ -8,8 +9,25 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
 
 
-def install(source, destination):
-    if destination.exists() or destination.is_symlink():
+def version(folder):
+    metadata = ElementTree.parse(folder / "package.xml")
+    if metadata.findtext("{*}name") != "FullArcCAD":
+        raise ValueError("FullArcCAD")
+    return tuple(int(n) for n in metadata.findtext("{*}version").strip().split("."))
+
+
+def upgradable(source, destination):
+    if (not destination.is_dir() or destination.resolve() != destination.absolute()
+            or (destination / ".git").exists()):
+        return False
+    try:
+        return version(destination) < version(source)
+    except (OSError, ValueError, AttributeError, ElementTree.ParseError):
+        return False
+
+
+def install(source, destination, upgrade=False):
+    if (destination.exists() or destination.is_symlink()) and not (upgrade and upgradable(source, destination)):
         raise FileExistsError(str(destination))
     for name in ("InitGui.py", "package.xml", "source-runtime/FullArcCAD.FCMacro"):
         if not (source / name).is_file():
@@ -18,7 +36,20 @@ def install(source, destination):
     with TemporaryDirectory(dir=destination.parent, prefix=".fullarccad-") as temp:
         staged = Path(temp) / "FullArcCAD"
         shutil.copytree(source, staged)
-        staged.rename(destination)
+        backup = None
+        if upgrade and destination.exists():
+            backup_root = destination.parent.parent / "FullArcCAD-backups"
+            backup_root.mkdir(exist_ok=True)
+            previous = ".".join(map(str,version(destination)))
+            backup = Path(mkdtemp(prefix=previous+"-", dir=backup_root)) / "FullArcCAD"
+            destination.rename(backup)
+        try:
+            staged.rename(destination)
+        except OSError:
+            if backup and not destination.exists():
+                backup.rename(destination)
+            raise
+        return backup
 
 
 def main():
@@ -28,11 +59,15 @@ def main():
     dialog = QtWidgets.QMessageBox
     russian = QtCore.QLocale().name().startswith("ru")
     prompt = "Установить верстак в эту папку?" if russian else "Install the workbench in this folder?"
+    upgrade = upgradable(source, destination)
+    if upgrade:
+        prompt = ("Обновить FullArcCAD? Прежняя версия будет сохранена в FullArcCAD-backups." if russian
+                  else "Update FullArcCAD? The existing version will be saved in FullArcCAD-backups.")
     title = "FullArcCAD"
     if dialog.question(window, title, f"{prompt}\n\n{destination}") != dialog.Yes:
         return
     try:
-        install(source, destination)
+        backup = install(source, destination, upgrade)
     except FileExistsError:
         message = ("Папка уже существует. Для обновления переместите её за пределы Mod, затем повторите установку."
                    if russian else "The folder already exists. To upgrade, move it outside Mod and run the installer again.")
@@ -42,6 +77,8 @@ def main():
     else:
         message = ("Перезапустите FreeCAD и выберите верстак FullArcCAD."
                    if russian else "Restart FreeCAD and select the FullArcCAD workbench.")
+        if backup:
+            message += "\n\n" + str(backup)
         dialog.information(window, title, message)
 
 

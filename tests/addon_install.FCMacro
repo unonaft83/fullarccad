@@ -17,7 +17,7 @@ def install():
         from addonmanager_installer import AddonInstaller
         from addonmanager_installation_manifest import InstallationManifest
         url = os.environ['FULLARCCAD_TEST_ADDON']
-        addon = Addon('FullArcCAD', url, branch='addon-manager')
+        addon = Addon('FullArcCAD', url, branch=os.environ.get('FULLARCCAD_TEST_BRANCH', 'addon-manager'))
         installer = AddonInstaller(addon)
         assert Path(installer.installation_path).resolve().is_relative_to(profile)
         assert Path(installer.macro_installation_path).resolve().is_relative_to(profile)

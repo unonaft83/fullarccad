@@ -1,0 +1,103 @@
+"""Exercise the native CalculiX cantilever in an isolated FreeCAD profile."""
+import json
+import os
+from pathlib import Path
+import traceback
+from unittest.mock import patch
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore, QtWidgets as W
+from PySide6.QtTest import QTest
+
+profile = Path(os.environ["FULLARCCAD_TEST_DIR"])
+assert Path(App.ConfigGet("UserParameter")).resolve() == profile.resolve() / "user.cfg"
+
+
+def check():
+    App.ParamGet("User parameter:BaseApp/Preferences/FluxCAD").SetString(
+        "Language", os.environ.get("FULLARCCAD_TEST_LANGUAGE", "en"))
+    Gui.activateWorkbench("FullArcCADWorkbench")
+    import static_study as fem
+    from static_study_ui import run_process
+    doc = App.newDocument("Cantilever")
+    box = doc.addObject("Part::Box", "Beam")
+    box.Length, box.Width, box.Height = 100, 10, 5
+    doc.recompute()
+    support, load = [next("Face%d" % i for i, f in enumerate(box.Shape.Faces, 1)
+                          if abs(f.CenterOfMass.x - x) < 1e-8) for x in (0, 100)]
+    Gui.Selection.addSelection(box)
+    ws = Gui.fluxcad_workspace
+    simulation = next(a for a in ws.workspace_button.menu().actions()
+                      if a.objectName() == "FluxWorkspace_simulation")
+    simulation.menu().actions()[0].trigger()
+    panel = ws.static_panel
+    for key, name in (("fixed", support), ("load", load)):
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(doc.Name, box.Name, name)
+        QTest.mouseClick(panel.buttons[key], QtCore.Qt.LeftButton)
+    panel.size.setValue(3)
+    QTest.mouseClick(panel.findChild(W.QPushButton, "FullArcStaticSolve"), QtCore.Qt.LeftButton)
+    assert panel.study is not None, panel.legend.text()
+    study = panel.study
+    panel.output.setCurrentIndex(1)
+    assert "MPa" in panel.legend.text()
+    panel.factor.setValue(8)
+    Gui.activeDocument().activeView().viewAxonometric()
+    Gui.activeDocument().activeView().fitAll()
+    samples = []
+    output = Path(os.environ.get("FULLARCCAD_RC_OUTPUT", profile))
+    output.mkdir(exist_ok=True, parents=True)
+    Gui.activeDocument().activeView().saveImage(str(output/"static-stress.png"), 800, 500, "Current")
+    panel.close()
+    for size, force in ((3, 10), (2, 10), (2, 20), (2, 20)):
+        if samples:
+            fem.assign(study, support, load, 200000, 0.3, force, App.Vector(0, 0, -1), size)
+            solved = fem.solve(study, run_process)
+        else:
+            solved = fem.result(study)
+        mesh = solved.Mesh.FemMesh
+        end = [vec.z for node, vec in zip(solved.NodeNumbers, solved.DisplacementVectors)
+               if abs(mesh.getNodeById(node).x - 100) < 0.001]
+        displacement = -sum(end) / len(end)
+        assert abs(displacement / (0.016 * force) - 1) < 0.05, displacement
+        samples.append(dict(mesh_mm=size, force_N=force, end_nodes=len(end), mean_tip_mm=displacement,
+                            max_mises_MPa=max(solved.vonMises)))
+        if len(samples) == 3:
+            doc.saveAs(str(output / "Cantilever.FCStd"))
+            App.closeDocument(doc.Name)
+            doc = App.openDocument(str(output / "Cantilever.FCStd"))
+            study = doc.StaticAnalysis
+            assert not fem.stale(study), "Reopened inputs changed"
+            Gui.Selection.clearSelection()
+            Gui.Selection.addSelection(study.StaticBody)
+            with patch.object(W.QMessageBox, "warning") as warning:
+                simulation.menu().actions()[0].trigger()
+                assert not warning.called, warning.call_args
+            reopened = ws.static_panel
+            assert reopened.force.value() == 20 and reopened.young.value() == 200000
+            assert reopened.references == {"fixed": support, "load": load}
+            reopened.close()
+    vals = [sample["mean_tip_mm"] for sample in samples]
+    assert abs(vals[1]/vals[0] - 1) < 0.02
+    assert abs(vals[2]/vals[1] - 2) < 0.002 and abs(vals[3]-vals[2]) < 1e-6
+    study.StaticBody.Length = 110
+    doc.recompute()
+    assert study.ResultsOutdated
+    (output / "static-cantilever.json").write_text(json.dumps(samples, indent=2))
+    return samples
+
+
+def run():
+    try:
+        samples = check()
+        message = "PASS Static FEM " + str(samples)
+    except Exception:
+        message = traceback.format_exc()
+    (profile / "result.txt").write_text(message, encoding="utf8")
+    for name in list(App.listDocuments()):
+        App.closeDocument(name)
+    QtCore.QCoreApplication.quit()
+
+
+QtCore.QTimer.singleShot(0, run)

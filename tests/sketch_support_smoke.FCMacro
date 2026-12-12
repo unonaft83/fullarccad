@@ -1,0 +1,110 @@
+"""Choose a sketch support with real viewport clicks in a clean profile."""
+import os
+from pathlib import Path
+import traceback
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore
+from PySide6.QtTest import QTest
+
+profile = Path(os.environ["FULLARCCAD_TEST_DIR"]).resolve()
+assert Path(App.ConfigGet("UserParameter")).resolve() == profile / "user.cfg"
+
+
+def point_on_widget(view, widget, world):
+    x, y = view.getPointOnScreen(world)
+    width, height = view.getSize()
+    return QtCore.QPoint(round(x*widget.width()/width), round(widget.height()-1-y*widget.height()/height))
+
+
+def check():
+    Gui.activateWorkbench("FullArcCADWorkbench")
+    from sketch_plane_picker import PLANES
+    ws = Gui.fluxcad_workspace
+    for name, (u, v, _) in PLANES.items():
+        doc = App.newDocument("Origin" + name)
+        ws.ribbon_actions["sketch"].trigger()
+        QTest.qWait(400)
+        picker = ws.plane_picker
+        assert picker and picker.bar.isVisible() and not doc.Objects
+        view, widget = picker.view, picker.viewport
+        a1, a2 = picker.axes[name]
+        candidates = [point_on_widget(view, widget, (a1*a+a2*b)*picker.size)
+                      for a in (.2,.5,.8) for b in (.2,.5,.8)]
+        point = next((p for p in candidates if picker.hit(p) == name), None)
+        assert point is not None, (name, view.getSize(), widget.size(), [(p, picker.hit(p)) for p in candidates])
+        if name == "XY" and os.environ.get("FULLARCCAD_RC_OUTPUT"):
+            folder = Path(os.environ["FULLARCCAD_RC_OUTPUT"])
+            folder.mkdir(exist_ok=True, parents=True)
+            origin = widget.mapToGlobal(QtCore.QPoint(0,0))
+            widget.screen().grabWindow(0, origin.x(), origin.y(), widget.width(), widget.height()).save(
+                str(folder / "sketch-planes.png"))
+        QTest.mouseClick(widget, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, point)
+        QTest.qWait(200)
+        sketch = ws.current_sketch()
+        assert sketch and ws.plane_picker is None, name
+        assert sketch.Placement.Rotation.multVec(App.Vector(0,0,1)).isEqual(u.cross(v), 1e-7)
+        ws.finish_sketch()
+        App.closeDocument(doc.Name)
+    doc = App.newDocument("FaceSupport")
+    ws.ribbon_actions["sketch"].trigger()
+    QTest.keyClick(ws.plane_picker.viewport, QtCore.Qt.Key_Escape)
+    assert not doc.Objects and not ws.plane_picker
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = body.newObject("PartDesign::AdditiveBox", "Block")
+    box.Length, box.Width, box.Height = 24, 18, 8
+    doc.recompute()
+    view = Gui.activeDocument().activeView()
+    view.viewTop()
+    ws.fit()
+    ws.ribbon_actions["sketch"].trigger()
+    QTest.qWait(250)
+    widget = ws.plane_picker.viewport
+    point = point_on_widget(view, widget, App.Vector(12, 9, 8))
+    QTest.mouseMove(widget, point)
+    QTest.qWait(120)
+    QTest.mouseClick(widget, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, point)
+    QTest.qWait(350)
+    sketch = ws.current_sketch()
+    assert sketch and sketch.MapMode == "FlatFace", (
+        [(p.Object.Name, p.SubElementNames) for p in Gui.Selection.getSelectionEx()],
+        view.getObjectInfo(view.getPointOnScreen(App.Vector(12,9,8))),
+        ws.main.statusBar().currentMessage(), doc.Objects)
+    assert sketch.AttachmentSupport[0][0] == box and sketch.getParentGeoFeatureGroup() == body
+    ws.ribbon_actions["line"].trigger()
+    for vertex in (App.Vector(6, 5, 8), App.Vector(16, 11, 8)):
+        p = point_on_widget(view, widget, vertex)
+        QTest.mouseMove(widget, p)
+        QTest.mouseClick(widget, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, p)
+    Gui.runCommand("Sketcher_StopOperation")
+    assert sketch.GeometryCount == 1, sketch.GeometryCount
+    ws.finish_sketch()
+    box.Height = 12
+    doc.recompute()
+    assert abs(sketch.getGlobalPlacement().Base.z - 12) < .00001
+    doc.saveAs(str(profile / "FaceSupport.FCStd"))
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(str(profile / "FaceSupport.FCStd"))
+    assert doc.Sketch.AttachmentSupport[0][0] == doc.Block
+    assert doc.Sketch.GeometryCount == 1
+    face = doc.Sketch.AttachmentSupport[0][1][0]
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, doc.Block.Name, face)
+    ws.ribbon_actions["sketch"].trigger()
+    assert ws.current_sketch() and ws.current_sketch().MapMode == "FlatFace"
+    ws.finish_sketch()
+
+
+def run():
+    try:
+        check()
+        message = "PASS Sketch supports XY / XZ / YZ, Escape, attached body face and reopen"
+    except Exception:
+        message = traceback.format_exc()
+    (profile / "result.txt").write_text(message, encoding="utf8")
+    for name in list(App.listDocuments()):
+        App.closeDocument(name)
+    QtCore.QCoreApplication.quit()
+
+QtCore.QTimer.singleShot(0, run)

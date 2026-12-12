@@ -25,6 +25,17 @@ Once installed, choose **FullArcCAD** in FreeCAD’s workbench selector. Your cu
 
 [Installation guide](packaging/INSTALL.md) · [FreeCAD 26.3](https://github.com/FreeCAD/FreeCAD/releases/tag/26.3)
 
+## In the 0.2.312 candidate
+
+Click **Create Sketch** and choose the XY, XZ or YZ grid in the 3D view. On an existing part, click a planar face to sketch directly on it. The attached sketch follows the face when you change the part height.
+
+| Part | A4 drawing | Static analysis |
+| --- | --- | --- |
+| ![Plate with a through hole](docs/benchmarks/release-0.2.312/mount.png) | [![Three projected views with dimensions 56 and Ø8](docs/benchmarks/release-0.2.312/sheet.png)](docs/benchmarks/release-0.2.312/Mount.pdf) | ![Von Mises stress on the cantilever](docs/benchmarks/release-0.2.312/static-stress.png) |
+| STEP and STL after a dimension change | Dimensions after reopening the FCStd | Free-end displacement under a 10 N force |
+
+[Windows and Linux test results](docs/benchmarks/release-0.2.312/README.md)
+
 ![FullArcCAD ribbon with a menu below each group of command icons](docs/images/ribbon.png)
 
 Click **Modify** below the icons to open the full group menu. Available keys appear beside their commands, such as **F** for Fillet. Use **Search** (or press **S** in the 3D view) to find commands by name or group. Narrow windows show fewer shortcut icons. Groups that no longer fit are available under **More**.
