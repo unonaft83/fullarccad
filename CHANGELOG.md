@@ -8,7 +8,7 @@
 
 Для установки текущего выпуска через **Менеджер дополнений** укажите пользовательский репозиторий `https://github.com/unonaft83/fullarccad` и ветку `addon-manager`. [Инструкция по установке и откату](https://github.com/unonaft83/fullarccad/blob/v0.2.312/packaging/INSTALL.md)
 
-SHA-256 `ad6e63ed122dcd062f63a557c676d116f091b7d434835a33beb0b303afdbf4b7`
+SHA-256 `9b3b1df53ab6feaa3c294d122cdc14baecdd2c38150db06e5af2941d6aa86804`
 
 ### Журнал изменений
 
@@ -22,7 +22,7 @@ Extract the complete [0.2.312 workbench ZIP](https://github.com/unonaft83/fullar
 
 For the current release through **Addon Manager**, add the custom repository `https://github.com/unonaft83/fullarccad` with branch `addon-manager`. [Installation and rollback](https://github.com/unonaft83/fullarccad/blob/v0.2.312/packaging/INSTALL.md)
 
-SHA-256 `ad6e63ed122dcd062f63a557c676d116f091b7d434835a33beb0b303afdbf4b7`
+SHA-256 `9b3b1df53ab6feaa3c294d122cdc14baecdd2c38150db06e5af2941d6aa86804`
 
 ### Changelog
 
