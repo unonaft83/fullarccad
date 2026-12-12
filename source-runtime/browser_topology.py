@@ -21,7 +21,7 @@ def facts(obj):
     saved=entry[1].get(obj.Name)
     if saved is not None and saved[0] is obj:return saved[1]
     shape=getattr(obj,'Shape',None)
-    value=_EMPTY if shape is None else (True,)+tuple(shape.countElement(kind) for kind in ('Solid','Face','Edge','Vertex'))
+    value=_EMPTY if not hasattr(shape,'countElement') else (True,)+tuple(shape.countElement(kind) for kind in ('Solid','Face','Edge','Vertex'))
     entry[1][obj.Name]=(obj,value)
     return value
 

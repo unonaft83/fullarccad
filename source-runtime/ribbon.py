@@ -66,6 +66,10 @@ def build(ws):
     action('new',tr('新規デザイン'),'document-new',command('Std_New'))
     action('open',tr('開く…'),'document-open',command('Std_Open'))
     action('projects', tr('Projects'), 'document-open', ws.toggle_projects)
+    def static_analysis():
+        from static_study_ui import open_panel
+        open_panel(ws)
+    action('static_analysis', tr('Static analysis'), 'measure', static_analysis)
     try:
         import PathGui  # registers the native CAM icons in Qt's resource system
     except ImportError:
@@ -916,14 +920,20 @@ def build_workspace_menu(ws, workspace_menu, tr):
                (tr('製造'), 'manufacture'), (tr('図面'), 'drawing')]
     for title, key in options:
         option = workspace_menu.addAction(title)
-        option.setEnabled(key in ('design', 'render', 'animation', 'drawing'))
+        option.setEnabled(key in ('design', 'render', 'animation', 'drawing', 'simulation'))
         if not option.isEnabled():
-            hint = ('Use the FEM workbench for engineering simulation.' if key == 'simulation'
-                    else 'CAM commands are available on the Manage tab.')
+            hint = 'CAM commands are available on the Manage tab.'
             option.setToolTip(tr(hint))
             option.setStatusTip(option.toolTip())
         option.setObjectName('FluxWorkspace_' + key)
-        if key == 'render':
+        if key == 'simulation':
+            submenu = W.QMenu(title, workspace_menu)
+            option.setMenu(submenu)
+            static = ws.ribbon_actions['static_analysis']
+            static.setObjectName('FluxStaticAnalysis')
+            static.setProperty('FluxMenuPath', title)
+            submenu.addAction(static)
+        elif key == 'render':
             def open_render():
                 import render_tools
                 render_tools.show(ws)
