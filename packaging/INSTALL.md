@@ -2,6 +2,15 @@
 
 ## Русский
 
+### Addon Manager
+
+1. В FreeCAD 26.3 откройте **Правка → Настройки → Менеджер дополнений**.
+2. В разделе **Пользовательские репозитории** нажмите кнопку добавления. В поле **URL репозитория** вставьте `https://github.com/unonaft83/fullarccad`, а в поле **Ветка** введите `addon-manager`. Подтвердите добавление и сохраните настройки.
+3. Откройте **Инструменты → Менеджер дополнений**. Обновите список, найдите **FullArcCAD** и нажмите **Установить**.
+4. Перезапустите FreeCAD и выберите **FullArcCAD** в списке верстаков.
+
+### Установка из ZIP
+
 1. Распакуйте **весь ZIP** в папку загрузок. Макрос `Install-FullArcCAD.FCMacro` и папка `FullArcCAD` должны лежать рядом.
 2. Откройте макрос через **Файл → Открыть** в FreeCAD 26.3. Если открылся редактор, нажмите **Выполнить макрос**. Подтвердите предложенный путь.
 3. Перезапустите FreeCAD и выберите **FullArcCAD** в списке верстаков.
@@ -13,6 +22,15 @@
 **Удаление.** Закройте FreeCAD и переместите `Mod/FullArcCAD` из профиля. Сохраните свои модели, если они лежат внутри этой папки.
 
 ## English
+
+### Addon Manager
+
+1. In FreeCAD 26.3, open **Edit → Preferences → Addon**.
+2. Under **Custom repositories**, click the add button. Paste `https://github.com/unonaft83/fullarccad` into **Repository URL** and enter `addon-manager` in **Branch**. Confirm the entry and save your preferences.
+3. Open **Tools → Addon Manager**. Refresh the list, search for **FullArcCAD** and click **Install**.
+4. Restart FreeCAD and select **FullArcCAD** in the workbench selector.
+
+### Install from a ZIP
 
 1. Extract the **entire ZIP** into your downloads folder. Keep `Install-FullArcCAD.FCMacro` next to the `FullArcCAD` folder.
 2. In FreeCAD 26.3, choose **File → Open** and select the installer macro. If the editor opens, click **Execute macro**. Confirm the destination shown.

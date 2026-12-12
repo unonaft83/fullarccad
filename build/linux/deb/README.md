@@ -1,9 +1,12 @@
 # Linux native / deb build
 
-Canonical application source: D:\FullArcCAD\source-runtime
+The historical build used `D:\FullArcCAD\source-runtime`. In this checkout, the application source lives in [source-runtime](../../../source-runtime).
+
 prepare_linux_workspace.py prepares a snapshot without references to historical C-drive source copies. It uses project data, build/linux/platform-source, build/windows/QtBootstrap.txt and the assets in this folder.
 
 Existing SDK image required: fullarccad-private-linux-native:20261031. It contains official FreeCAD 1.1.3 py311, CPython 3.11.14 headers and Cython 3.0.12/setuptools 75.8.2. This image is independent of the historical C-drive source folder.
+
+## Build and test
 
 1. Run prepare_linux_workspace.py (optional --baseline accepts a native-source/stage/audit.json cache; without it all modules are compiled).
 2. Build LinuxDebBuilder.Dockerfile as fullarccad-linux-deb-builder:20261101.

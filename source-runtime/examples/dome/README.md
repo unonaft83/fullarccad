@@ -1,5 +1,9 @@
 # 中空ドームの使用例
 
+[English](README-en.md) · [Deutsch](README-de.md) · [Español](README-es.md) · [Français](README-fr.md) · [Italiano](README-it.md) · [한국어](README-ko.md) · [Português](README-pt-BR.md) · [简体中文](README-zh-CN.md) · [繁體中文](README-zh-TW.md)
+
+[Hollow-dome-demo.FCStd](Hollow-dome-demo.FCStd)
+
 FullArcCADを起動してから `Hollow-dome-demo.FCStd` を開き、作業用に名前を付けて保存してください。初期寸法は底面30 × 42 mm、高さ12 mm、肉厚1 mmです。底面は開口しています。
 
 「パラメータを変更」で `BaseX`（底面の横幅）、`BaseY`（底面の縦高さ）、`DomeRise`（高さ）、`Wall`（肉厚）を変更して適用します。寸法はmmで入力できます。`Wall` を0 mmにすると中実になります。
