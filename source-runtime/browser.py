@@ -318,7 +318,9 @@ QTreeWidget::item:selected {background:#d1eee8;color:#12584d;}
         if self.legacy_position:
             self.offset.setX(self.offset.x()+self.viewport_rect().x()-area.x())
             self.save_position()
-        height = 28 if self.collapsed else max(135,28+25*(len(self.items)+self.tree.topLevelItemCount())+8)
+        show_tree = not self.collapsed and self.tree.topLevelItemCount() > 0
+        self.tree.setVisible(show_tree)
+        height = 28 if not show_tree else 36+25*(len(self.items)+self.tree.topLevelItemCount())
         height = min(height,max(28,area.height()-16))
         width = min(270,max(1,area.width()))
         x = max(0,min(self.offset.x(),area.width()-width))
@@ -416,7 +418,11 @@ QTreeWidget::item:selected {background:#d1eee8;color:#12584d;}
         try:
             if signature!=self.signature:
                 same_doc = self.signature and signature[0]==self.signature[0]
-                expanded = [self.tree.topLevelItem(i).isExpanded() for i in range(self.tree.topLevelItemCount())]
+                expanded = {}
+                if same_doc:
+                    for i in range(self.tree.topLevelItemCount()):
+                        group = self.tree.topLevelItem(i)
+                        expanded[group.data(0, QtCore.Qt.UserRole + 1)] = group.isExpanded()
                 scroll = self.tree.verticalScrollBar().value()
                 self.signature = signature
                 self.tree.clear()
@@ -430,8 +436,11 @@ QTreeWidget::item:selected {background:#d1eee8;color:#12584d;}
                 if surfaces:groups.append((tr('サーフェス','Surfaces'),[(obj,obj.Label) for obj in surfaces],'surface'))
                 if curves:groups.append((tr('曲線','Curves'),[(obj,obj.Label) for obj in curves],'curve'))
                 if drawings:groups.append((tr('図面','Drawings'),[(obj,obj.Label) for obj in drawings],'drawing'))
-                for index,(title,entries,icon) in enumerate(groups):
+                for title,entries,icon in groups:
+                    if not entries:
+                        continue
                     group = W.QTreeWidgetItem(self.tree,[title+'（%d）'%len(entries)])
+                    group.setData(0, QtCore.Qt.UserRole + 1, icon)
                     group.setFlags(QtCore.Qt.ItemIsEnabled)
                     font = group.font(0); font.setBold(True); group.setFont(0,font)
                     for obj,label in entries:
@@ -439,7 +448,7 @@ QTreeWidget::item:selected {background:#d1eee8;color:#12584d;}
                         item.setData(0,QtCore.Qt.UserRole,obj.Name)
                         item.setIcon(0,self.icons['axis' if getattr(obj,'FluxConstructionAxis','') else icon])
                         self.items[obj.Name] = item
-                    group.setExpanded(expanded[index] if same_doc and index<len(expanded) else True)
+                    group.setExpanded(expanded.get(icon, True))
                 for obj in drawings:
                     import drawing_detail
                     parent=drawing_detail.hatch_parent(obj) or next((o for o in obj.InList if o.TypeId==drawing.GROUP),None) or drawing.page_of(obj)

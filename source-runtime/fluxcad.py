@@ -896,6 +896,7 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         # Stop the native draw/trim handler without closing the sketch edit session.
         Gui.runCommand('Sketcher_StopOperation')
         self.sketch_snap.started(None)
+        self.sketch_panel.prepare_tool()
         self.region_picker.clear()
         self.mouse.cancel()
         Gui.Selection.clearSelection()
@@ -913,8 +914,11 @@ QListWidget#FluxHistoryList::item:selected {background:#d1eee8;color:#12584d;bor
         if command not in Gui.listCommands():
             raise ValueError(tr('このFreeCADではこのコマンドを使用できません。'))
         self.grid.update()
+        self.sketch_panel.prepare_tool(command)
         Gui.runCommand(command)
         self.sketch_snap.started(command)
+        if command == 'Sketcher_CreateLine':
+            self.main.statusBar().showMessage(self.ribbon_actions['line'].toolTip(), 9000)
 
     def sketch_front(self):
         """Look along the sketch normal without fitting or changing grid scale."""

@@ -16,10 +16,12 @@ class SketchPanel(QtCore.QObject):
         self.custom_position = self.params.GetBool('Positioned',False)
         self.offset = QtCore.QPoint(self.params.GetInt('X',0),self.params.GetInt('Y',0))
         self.legacy_position = self.custom_position and self.params.GetInt('PositionVersion',1)<2
-        self.collapsed = self.params.GetBool('Collapsed',False)
+        self.collapsed = self.params.GetBool('Collapsed',True)
         self.drag_start = None
         self.dragging = False
         self.watched_docks = []
+        self.hidden_tasks = None
+        self.tasks_requested = False
         self.snap_params = App.ParamGet('User parameter:BaseApp/Preferences/Mod/Sketcher/Snap')
         settings = App.ParamGet('User parameter:BaseApp/Preferences/FluxCAD/Sketch')
         # Enable the newly added grid snap once; preserve subsequent user choices.
@@ -41,7 +43,7 @@ class SketchPanel(QtCore.QObject):
         self.header.setToolButtonStyle(QtCore.Qt.ToolButtonTextOnly)
         self.header.setSizePolicy(W.QSizePolicy.Expanding,W.QSizePolicy.Fixed)
         self.header.setFixedHeight(26)
-        self.header.setStyleSheet('text-align:left;background:#eeeeee;border:0;')
+        self.header.setStyleSheet('text-align:left;background:#eeeeee;color:#304858;border:0;')
         self.header.setCursor(QtCore.Qt.OpenHandCursor)
         self.header.setMouseTracking(True)
         self.header.setToolTip(tr('ドラッグで移動／クリックで折りたたみ\n右クリックで自動配置に戻せます。'))
@@ -49,13 +51,24 @@ class SketchPanel(QtCore.QObject):
         self.header.installEventFilter(self)
         self.header.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.header.customContextMenuRequested.connect(__import__('builtins')._fullarc_qt_slot(self.header_menu))
-        overlay.addWidget(self.header)
+        header_row = W.QHBoxLayout()
+        header_row.setSpacing(0)
+        header_row.addWidget(self.header)
+        self.tasks_button = W.QToolButton()
+        self.tasks_button.setText(tr('ツール設定', 'Tool options'))
+        self.tasks_button.setToolTip(tr('スケッチャーのタスクパネルを表示／非表示', 'Show or hide the FreeCAD Sketcher task panel'))
+        self.tasks_button.setCheckable(True)
+        self.tasks_button.setFixedHeight(26)
+        self.tasks_button.setStyleSheet('QToolButton {background:#e9eff3;color:#304858;padding:0 5px;border:0;} QToolButton:checked {background:#cee5f1;}')
+        self.tasks_button.clicked[bool].connect(__import__('builtins')._fullarc_qt_slot(self.toggle_tasks))
+        header_row.addWidget(self.tasks_button)
+        overlay.addLayout(header_row)
         scroll = self.scroll = W.QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(W.QFrame.NoFrame)
         overlay.addWidget(scroll)
         panel = W.QWidget()
-        panel.setStyleSheet('background:#f6f6f6;color:#34383c;font:12px "Yu Gothic UI";')
+        panel.setStyleSheet('background:#f6f6f6;color:#34383c;')
         layout = W.QVBoxLayout(panel)
         layout.setContentsMargins(12,10,12,10)
         layout.setSpacing(9)
@@ -170,6 +183,8 @@ class SketchPanel(QtCore.QObject):
         if viewport is not None:
             origin = viewport.topLeft()
             obstacles = self.obstacles()  # Observe native dock layout changes in both modes.
+            title = tr('  スケッチ パレット')
+            strip_width = self.header.fontMetrics().horizontalAdvance('▸' + title) + self.tasks_button.sizeHint().width() + 16
             if self.custom_position:
                 area = self.movement_rect()
                 if self.legacy_position:
@@ -178,13 +193,13 @@ class SketchPanel(QtCore.QObject):
                 if area.width()<1 or area.height()<28:
                     self.dock.hide();return
                 compact = self.collapsed or area.height()<100
-                width = min(250,area.width())
+                width = min(strip_width if compact else max(250,strip_width),area.width())
                 height = 28 if compact else min(610,area.height())
                 preferred = area.topLeft()+self.offset
                 x = max(area.left(),min(preferred.x(),area.right()-width+1))
                 y = max(area.top(),min(preferred.y(),area.bottom()-height+1))
                 self.scroll.setVisible(not compact)
-                self.header.setText(('▸' if compact else '▾')+tr('  スケッチ パレット'))
+                self.header.setText(('▸' if compact else '▾')+title)
                 self.dock.setGeometry(x,y,width,height)
                 self.dock.show();self.dock.raise_()
                 return
@@ -192,7 +207,7 @@ class SketchPanel(QtCore.QObject):
             if area.width()<1 or area.height()<28:
                 self.dock.hide()
                 return
-            width = min(250,area.width())
+            width = min(strip_width if self.collapsed else max(250,strip_width),area.width())
             height = 28 if self.collapsed else min(610,area.height())
             preferred = QtCore.QPoint(area.right()-width+1,origin.y()+min(120,max(8,viewport.height()//5)))
             spaces = [area]
@@ -236,13 +251,19 @@ class SketchPanel(QtCore.QObject):
                 self.dock.hide()
                 return
             self.scroll.setVisible(not compact)
-            self.header.setText(('▸' if compact else '▾')+tr('  スケッチ パレット'))
+            self.header.setText(('▸' if compact else '▾')+title)
             self.dock.setGeometry(min(candidates,key=__import__('builtins')._fullarc_qt_slot(lambda candidate:candidate[0],(1, 1, False, False)))[1])
             self.dock.show()
             self.dock.raise_()
 
     def obstacles(self):
         result = []
+        view = Gui.activeDocument().activeView()
+        if not self.custom_position and view.getViewer().isEnabledNaviCube():
+            viewport = view.graphicsView().viewport()
+            center, size = self.ws.cube.layout(viewport)
+            center += QtCore.QPointF(viewport.mapTo(self.ws.main, QtCore.QPoint()))
+            result.append(QtCore.QRectF(center.x()-size/2, center.y()-size/2, size, size).toAlignedRect())
         for dock in self.ws.main.findChildren(W.QDockWidget):
             if dock.objectName() not in ('Tasks','Task Panel','Combo View'):
                 continue
@@ -262,6 +283,41 @@ class SketchPanel(QtCore.QObject):
         self.collapsed = not self.collapsed
         self.params.SetBool('Collapsed',self.collapsed)
         self.position_overlay()
+
+    def sketch_tasks(self):
+        dock = self.ws.main.findChild(W.QDockWidget, 'Tasks')
+        if dock and any(w.inherits('SketcherGui::TaskSketcherMessages') and w.isVisibleTo(dock)
+                        for w in dock.findChildren(W.QWidget)):
+            return dock
+
+    def set_tasks_visible(self, visible):
+        self.tasks_requested = visible
+        dock = self.sketch_tasks()
+        if dock:
+            self.hidden_tasks = None if visible else dock
+            if visible:
+                Gui.Control.showTaskView()
+            else:
+                dock.hide()
+            self.tasks_button.setChecked(visible)
+            self.position_overlay()
+
+    def keep_tasks_hidden(self):
+        # The native overlay may show its splitter asynchronously after a tool
+        # starts. Only affect the sketch that requested compact controls.
+        if self.hidden_tasks and self.ws.current_sketch() and self.hidden_tasks == self.sketch_tasks():
+            self.hidden_tasks.hide()
+
+    def toggle_tasks(self, checked):
+        self.params.SetBool('ShowSketchTasks', checked)
+        self.set_tasks_visible(checked)
+
+    def prepare_tool(self, command=None):
+        from sketch_snap import DRAW_TOOLS
+        needs_options = (command is not None and command not in DRAW_TOOLS
+                         and command != 'Sketcher_StopOperation'
+                         and not command.startswith(('Sketcher_Constrain', 'Sketcher_Toggle')))
+        self.set_tasks_visible(needs_options or self.params.GetBool('ShowSketchTasks', False))
 
     def reset_position(self):
         self.finish_drag()
@@ -298,6 +354,8 @@ class SketchPanel(QtCore.QObject):
 
     def eventFilter(self,widget,event):
         kind = event.type()
+        if widget == self.hidden_tasks and kind == QtCore.QEvent.Show:
+            QtCore.QTimer.singleShot(0, self.keep_tasks_hidden)
         if widget==self.header:
             if kind==QtCore.QEvent.MouseButtonPress and event.button()==QtCore.Qt.LeftButton:
                 self.drag_start = event.globalPosition().toPoint() if hasattr(event,'globalPosition') else event.globalPos()
@@ -376,13 +434,21 @@ class SketchPanel(QtCore.QObject):
                 self.ws.ribbon_tabs.setTabVisible(self.ws.tab_indices['sketch'],True)
                 self.ws.ribbon_tabs.setCurrentIndex(self.ws.tab_indices['sketch'])
                 self.dock.show()
+                self.prepare_tool()
                 self.ws.compact()
             else:
+                self.hidden_tasks = None
                 self.dock.hide()
                 self.ws.ribbon_tabs.setCurrentIndex(getattr(self,'return_tab',0))
                 self.ws.ribbon_tabs.setTabVisible(self.ws.tab_indices['sketch'],False)
         if not sketch:
             return
+        tasks = self.sketch_tasks()
+        if tasks and tasks.isVisible() and not self.tasks_requested:
+            self.hidden_tasks = tasks
+            tasks.hide()
+        self.tasks_button.setVisible(tasks is not None)
+        self.tasks_button.setChecked(bool(tasks and tasks.isVisible()))
         self.plane_label.setText(tr('作図面：%s','Sketch plane: %s')%self.ws.grid.plane_name(sketch.getGlobalPlacement()))
         edge_on=self.ws.grid.is_edge_on(Gui.activeDocument().activeView(),sketch.getGlobalPlacement())
         self.view_hint.setVisible(edge_on and self.ws.grid.enabled)
@@ -412,6 +478,8 @@ class SketchPanel(QtCore.QObject):
         self.info.setText(info)
 
     def close(self):
+        if self.hidden_tasks and self.ws.current_sketch():
+            self.set_tasks_visible(True)
         self.key = None
         self.finish_drag()
         self.ws.main.removeEventFilter(self)

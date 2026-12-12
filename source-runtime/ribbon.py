@@ -383,6 +383,8 @@ def build(ws):
     for key,title,icon,cmd in sketch_commands:
         action(key,title,icon,__import__('builtins')._fullarc_qt_slot(lambda c=cmd: ws.sketch_command(c),(1, 0, False, False)))
         ws.sketch_action_keys.append(key)
+    ws.ribbon_actions['line'].setToolTip(tr('始点をクリックし、カーソルを動かして数値を入力。Tabで欄を移動し、Enterで確定。',
+                                           'Click the first point, move the pointer, then type a value. Tab switches fields. Enter places the point.'))
     import spline_knot_ui
     action('spline_insert_knot',tr('スプラインに制御点を追加…','Insert Spline Control Point…'),'Sketcher_BSplineInsertKnot',__import__('builtins')._fullarc_qt_slot(lambda:spline_knot_ui.show(ws),(0, 0, False, False)))
     ws.sketch_action_keys.append('spline_insert_knot')
